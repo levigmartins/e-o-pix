@@ -24,6 +24,49 @@ linkEntrar.addEventListener("click", function (event) {
     mostrarAba("entrar");
 });
 
+formEntrar.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const email = document.querySelector("#entrar-email").value.trim();
+    const password = document.querySelector("#entrar-senha").value.trim();
+
+    const resp = await fecth("/api/auth/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        credentials: "same-origin",
+        body: JSON.stringify({email, password})
+    });
+
+    const data = await resp.json();
+    if (resp.ok) {
+        window.location.href = "app.html#grupos";
+    } else {
+        alert(data.error || "Erro ao entrar. Tente novamente.");
+    }
+    });
+
+formCriar.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const nome = document.querySelector("#criar-nome").value.trim();
+    const email = document.querySelector("#criar-email").value.trim();
+    const password = document.querySelector("#criar-senha").value.trim();
+    const chave_pix = document.querySelector("#criar-pix").value.trim();
+
+    const resp = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        credentials: "same-origin",
+        body: JSON.stringify({nome, email, password, chave_pix})
+    });
+
+    const data = await resp.json();
+    if (resp.ok) {
+        window.location.href = "app.html#grupos";
+    } else {
+        alert(data.error || "Erro ao criar conta. Tente novamente.");
+    }
+});
+
 /* ------- FUNLÇOES AUXILIARES ------- */
 
 function mostrarAba(aba) {

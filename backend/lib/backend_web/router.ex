@@ -1,0 +1,44 @@
+defmodule BackendWeb.Router do
+  use BackendWeb, :router
+  import BackendWeb.Plugs.Auth, only: [require_authenticated_user: 2]
+
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {BackendWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :put_secure_browser_headers
+  end
+
+  pipeline :api do
+    plug :accepts, ["json"]
+    plug :fetch_session
+    plug BackendWeb.Plugs.Auth
+  end
+
+  scope "/", BackendWeb do
+    pipe_through :browser
+
+    get "/", PageController, :home
+  end
+
+  scope "/api", BackendWeb do
+    pipe_through :api
+
+    post "/auth/register", AuthController, :register
+    post "/auth/login", AuthController, :login
+    post "/auth/logout", AuthController, :logout
+  end
+
+  scope "/api", BackendWeb do
+  pipe_through [:api, :require_authenticated_user]
+
+  get "/me", AuthController, :me
+  end
+
+  # Other scopes may use custom stacks.
+  # scope "/api", BackendWeb do
+  #   pipe_through :api
+  # end
+end

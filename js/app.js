@@ -182,17 +182,51 @@ function renderizarApp() {
 // Event listeners
 window.addEventListener('hashchange', renderizarApp);
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const resp = await fetch('/api/me', { credentials: 'same-origin' });
+    if (!resp.ok) {
+        window.location.href = 'login.html';
+        return;
+    }
+
+    const { user } = await resp.json();
+    const iniciais = user.nome
+        .split(' ')
+        .map(n => n[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+
+    appState.usuarioLogado = {
+        id: user.id,
+        nome: user.nome,
+        email: user.email,
+        chavePix: user.chave_pix,
+        iniciais: iniciais
+    };
+
+    
+    const elNome = document.querySelector('.user-name');
+    const elAvatar = document.querySelector('.user-profile-footer .avatar');
+    if (elNome) elNome.textContent = user.nome;
+    if (elAvatar) elAvatar.textContent = iniciais;
+
+    // 2. Renderiza a rota atual
     if (!window.location.hash) {
         window.location.hash = '#grupos';
     } else {
         renderizarApp();
     }
 
-    // Logout
-    const btnLogout = document.getElementById('btn-logout');
+    
+    const btnLogout = document.querySelector('.user-logout');
     if (btnLogout) {
-        btnLogout.addEventListener('click', () => {
+        btnLogout.addEventListener('click', async (event) => {
+            event.preventDefault();
+            await fetch('/api/auth/logout', {
+                method: 'POST',
+                credentials: 'same-origin'
+            });
             window.location.href = 'login.html';
         });
     }
