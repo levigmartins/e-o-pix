@@ -87,3 +87,7 @@ function mostrarAba(aba) {
         abaEntrar.setAttribute("aria-selected", "false");
     }
 }
+
+function redirecionarPagina(event) {
+    window.location.href = event.target.action;
+}
