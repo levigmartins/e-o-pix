@@ -30,7 +30,7 @@ formEntrar.addEventListener("submit", async function (event) {
     const email = document.querySelector("#entrar-email").value.trim();
     const password = document.querySelector("#entrar-senha").value.trim();
 
-    const resp = await fecth("/api/auth/login", {
+    const resp = await fetch("/api/auth/login", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         credentials: "same-origin",
