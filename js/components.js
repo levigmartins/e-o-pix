@@ -1,18 +1,20 @@
 function renderViewGrupos() {
-    const grupos = appState.grupos;
+    const grupos = appState.grupos.filter(g => g.status !== 'encerrado');
     
-    const cardsHTML = grupos.map(g => {
+    const cardsHTML = grupos.length === 0
+        ? '<p class="texto-suave">Você ainda não participa de nenhum grupo. Crie um novo ou entre com um código de convite.</p>'
+        : grupos.map(g => {
         const classeSaldo = g.saldoUsuario >= 0 ? 'positivo' : 'negativo';
         const textoSaldo = g.saldoUsuario >= 0 
             ? `Você recebe<br><strong class="${classeSaldo}">${formatarMoeda(g.saldoUsuario)}</strong>`
             : `Você deve<br><strong class="${classeSaldo}">${formatarMoeda(Math.abs(g.saldoUsuario))}</strong>`;
 
         return `
-            <a href="#grupo/${g.id}" class="card-grupo" aria-label="Grupo ${g.nome}">
+            <a href="#grupo/${g.id}" class="card-grupo" aria-label="Grupo ${escaparHtml(g.nome)}">
                 <div class="card-grupo-header">
                     <div class="avatar-grupo" style="background:${g.corFundo}; color:${g.corTexto};" aria-hidden="true">${g.iniciais}</div>
                     <div class="card-grupo-info">
-                        <h4>${g.nome}</h4>
+                        <h4>${escaparHtml(g.nome)}</h4>
                         <span>${g.membros.length} participantes</span>
                     </div>
                 </div>
@@ -95,8 +97,8 @@ function renderViewGrupoAtivo(grupoId) {
             <div class="grupo-header">
                 <div class="avatar-grupo" style="background:${grupo.corFundo}; color:${grupo.corTexto}; width:48px; height:48px; font-size:1.2rem;">${grupo.iniciais}</div>
                 <div>
-                    <h2>${grupo.nome}</h2>
-                    <span class="texto-suave">${grupo.membros.length} membros · código de convite ${grupo.codigoConvite || 'K7P2QX'}</span>
+                    <h2>${escaparHtml(grupo.nome)}</h2>
+                    <span class="texto-suave">${grupo.membros.length} membros · código de convite <strong>${grupo.codigoConvite}</strong></span>
                 </div>
             </div>
 
@@ -141,7 +143,7 @@ function renderViewFechamento(grupoId = 'g1') {
                     <div style="font-size: 2.5rem; margin-bottom: 16px;">📊</div>
                     <h3>Nenhum fechamento pendente</h3>
                     <p class="texto-suave" style="max-width: 440px; margin: 8px auto 24px;">
-                        O grupo <strong>${grupo.nome}</strong> ainda não possui despesas ou transferências para quitar.
+                        O grupo <strong>${escaparHtml(grupo.nome)}</strong> ainda não possui despesas ou transferências para quitar.
                     </p>
                     <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
                         <button class="btn-outline" onclick="window.location.hash='#grupo/${grupo.id}'">Voltar ao grupo</button>
@@ -458,27 +460,29 @@ function renderViewPerfil() {
 // funcoes da right-sidebar
 
 function renderRightSidebarGrupos() {
+    const ativos = appState.grupos.filter(g => g.status !== 'encerrado');
+    const deve = ativos.filter(g => g.saldoUsuario < 0).reduce((acc, g) => acc + Math.abs(g.saldoUsuario), 0);
+    const recebe = ativos.filter(g => g.saldoUsuario > 0).reduce((acc, g) => acc + g.saldoUsuario, 0);
+    const saldo = recebe - deve;
+    const classeSaldo = saldo >= 0 ? 'positivo' : 'negativo';
+
+    const pendencias = ativos.filter(g => g.saldoUsuario !== 0).map(g => `
+            <div class="rs-card-pendencia">
+                <div class="rs-pendencia-header"><span class="rs-pendencia-nome">${g.saldoUsuario < 0 ? 'Pagar' : 'Receber'}</span></div>
+                <div class="rs-pendencia-detalhe">${escaparHtml(g.nome)} · <span class="${g.saldoUsuario < 0 ? 'negativo' : 'positivo'}">${formatarMoeda(Math.abs(g.saldoUsuario))}</span></div>
+            </div>
+        `).join('');
+
     return `
         <div class="rs-section">
             <h3 class="rs-title">Resumo geral</h3>
-            <div class="rs-row"><span class="rs-label">Você deve</span><span class="rs-value negativo">R$ 87,00</span></div>
-            <div class="rs-row"><span class="rs-label">Você recebe</span><span class="rs-value positivo">R$ 38,40</span></div>
+            <div class="rs-row"><span class="rs-label">Você deve</span><span class="rs-value negativo">${formatarMoeda(deve)}</span></div>
+            <div class="rs-row"><span class="rs-label">Você recebe</span><span class="rs-value positivo">${formatarMoeda(recebe)}</span></div>
             <div class="rs-divider"></div>
-            <div class="rs-row destaque"><span class="rs-label">Saldo total</span><span class="rs-value negativo">- R$ 48,60</span></div>
+            <div class="rs-row destaque"><span class="rs-label">Saldo total</span><span class="rs-value ${classeSaldo}">${saldo < 0 ? '- ' : ''}${formatarMoeda(Math.abs(saldo))}</span></div>
             <div class="rs-divider"></div>
             <h3 class="rs-title" style="margin-top: 24px;">Pendências</h3>
-            <div class="rs-card-pendencia">
-                <div class="rs-pendencia-header"><span class="rs-pendencia-nome">Pagar Júlia</span></div>
-                <div class="rs-pendencia-detalhe">Viagem Ouro Preto · <span class="negativo">R$ 65,00</span></div>
-            </div>
-            <div class="rs-card-pendencia">
-                <div class="rs-pendencia-header"><span class="rs-pendencia-nome">Pagar Bruno</span></div>
-                <div class="rs-pendencia-detalhe">Churrasco do 5º período · <span class="negativo">R$ 22,00</span></div>
-            </div>
-            <div class="rs-card-pendencia">
-                <div class="rs-pendencia-header"><span class="rs-pendencia-nome">Receber de Pedro</span></div>
-                <div class="rs-pendencia-detalhe">República Casa 12 · <span class="positivo">R$ 38,40</span></div>
-            </div>
+            ${pendencias || '<p class="texto-suave">Nenhuma pendência.</p>'}
         </div>
     `;
 }
@@ -488,22 +492,16 @@ function renderRightSidebarGrupoAtivo(grupoId) {
     if (!grupo) return '';
 
     const membrosHTML = grupo.membros.map(m => {
-        // simulação de saldos
-        let saldo = 0;
-        if (m.nome === 'Júlia') saldo = 255.00;
-        else if (m.nome === 'Gabriel') saldo = -35.00;
-        else if (m.nome === 'Mariana') saldo = -65.00;
-        else if (m.nome === 'Lucas') saldo = -155.00;
-
+        const saldo = m.saldo || 0;
         const classeSaldo = saldo >= 0 ? 'positivo' : 'negativo';
         const sinal = saldo >= 0 ? '+' : '-';
-        const isVoce = m.nome === 'Mariana';
+        const isVoce = m.id === appState.usuarioLogado.id;
 
         return `
             <div class="rs-membro-row ${isVoce ? 'ativo' : ''}">
                 <div class="rs-membro-info">
                     <div class="avatar-sm" style="background:${m.corFundo || '#eee'}; color:${m.corTexto || '#333'};">${m.iniciais}</div>
-                    <span>${isVoce ? 'Você' : m.nome}</span>
+                    <span>${isVoce ? 'Você' : escaparHtml(m.nome)}</span>
                 </div>
                 <span class="rs-value ${classeSaldo}">${sinal} ${formatarMoeda(Math.abs(saldo))}</span>
             </div>
@@ -607,7 +605,7 @@ function renderViewNovaDespesa(grupoId) {
 
     const botoesParticipantes = grupo.membros.map(m => {
         const isVoce = m.id === usuarioLogado.id;
-        const nomeExibicao = isVoce ? 'Você (Mariana)' : m.nome;
+        const nomeExibicao = isVoce ? 'Você' : escaparHtml(m.nome);
         const avatarStyle = isVoce 
             ? `background: #E0F2F1; color: var(--cor-primaria);` 
             : `background: ${m.corFundo || '#eee'}; color: ${m.corTexto || '#333'};`;
@@ -625,7 +623,7 @@ function renderViewNovaDespesa(grupoId) {
 
     const opcoesPagador = grupo.membros.map(m => {
         const isVoce = m.id === usuarioLogado.id;
-        const nomeExibicao = isVoce ? `Você (Mariana)` : m.nome;
+        const nomeExibicao = isVoce ? 'Você' : escaparHtml(m.nome);
         return `<option value="${m.id}">${nomeExibicao}</option>`;
     }).join('');
 

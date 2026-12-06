@@ -1,5 +1,4 @@
 defmodule Backend.Expenses.Expense do
-  @moduledoc "Item registrado no grupo. Valores em centavos."
   use Ecto.Schema
   import Ecto.Changeset
 
