@@ -40,6 +40,13 @@ defmodule BackendWeb.Router do
     post "/grupos", GroupController, :create
     post "/grupos/entrar", GroupController, :join
     get "/grupos/:id", GroupController, :show
+
+    get "/grupos/:grupo_id/despesas", ExpenseController, :index
+    post "/grupos/:grupo_id/despesas", ExpenseController, :create
+    delete "/grupos/:grupo_id/despesas/:id", ExpenseController, :delete
+    get "/grupos/:grupo_id/saldos", ExpenseController, :saldos
+
+    get "/socket-token", SocketTokenController, :show
   end
 
   # Other scopes may use custom stacks.

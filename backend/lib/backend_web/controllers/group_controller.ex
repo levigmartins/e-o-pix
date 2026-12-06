@@ -2,11 +2,22 @@ defmodule BackendWeb.GroupController do
   use BackendWeb, :controller
 
   alias Backend.Groups
+  alias Backend.Expenses
   alias BackendWeb.GroupJSON
 
   def index(conn, _params) do
-    grupos = Groups.list_user_groups(conn.assigns.current_user)
-    json(conn, %{grupos: Enum.map(grupos, &GroupJSON.group/1)})
+    user = conn.assigns.current_user
+
+    grupos =
+      user
+      |> Groups.list_user_groups()
+      |> Enum.map(fn grupo ->
+        grupo
+        |> GroupJSON.group()
+        |> Map.put(:saldo_centavos, Expenses.saldo_do_usuario(grupo.id, user.id))
+      end)
+
+    json(conn, %{grupos: grupos})
   end
 
   def show(conn, %{"id" => id}) do
@@ -35,6 +46,10 @@ defmodule BackendWeb.GroupController do
   def join(conn, params) do
     case Groups.join_by_code(conn.assigns.current_user, params["codigo"]) do
       {:ok, grupo} ->
+        BackendWeb.Endpoint.broadcast("grupo:#{grupo.id}", "membros_atualizados", %{
+          grupo: GroupJSON.group(grupo)
+        })
+
         json(conn, %{grupo: GroupJSON.group(grupo)})
 
       {:error, :not_found} ->

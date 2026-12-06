@@ -66,7 +66,7 @@ function renderViewGrupoAtivo(grupoId) {
     
     const listaDespesasHTML = despesas.map(d => {
         const tagsParticipantes = d.participantes.map(p => 
-            `<span class="tag-participante ${p === 'Você' ? 'ativo' : ''}">${p}</span>`
+            `<span class="tag-participante ${p === 'Você' ? 'ativo' : ''}">${escaparHtml(p)}</span>`
         ).join('');
 
         const badgeNaoEnvolvido = d.naoEnvolvido 
@@ -80,13 +80,14 @@ function renderViewGrupoAtivo(grupoId) {
                     <span>${d.data.split(' ')[1]}</span>
                 </div>
                 <div class="despesa-info">
-                    <h4>${d.descricao}</h4>
-                    <span class="despesa-meta">${d.categoria} · pago por <strong>${d.pagoPor}</strong></span>
+                    <h4>${escaparHtml(d.descricao)}</h4>
+                    <span class="despesa-meta">${escaparHtml(d.categoria)} · pago por <strong>${escaparHtml(d.pagoPor)}</strong>${d.tipoDivisao === 'personalizada' ? ' · valores por pessoa' : ''}</span>
                     <div class="despesa-participantes">${tagsParticipantes}</div>
                 </div>
                 <div class="despesa-valor">
                     <strong>${formatarMoeda(d.valorTotal)}</strong>
                     ${badgeNaoEnvolvido}
+                    <button type="button" class="link-excluir-despesa" onclick="excluirDespesa('${grupoId}', ${d.id})" aria-label="Excluir ${escaparHtml(d.descricao)}">Excluir</button>
                 </div>
             </div>
         `;
@@ -108,7 +109,7 @@ function renderViewGrupoAtivo(grupoId) {
             </div>
 
             <div class="lista-despesas">
-                ${listaDespesasHTML}
+                ${listaDespesasHTML || '<p class="texto-suave">Nenhuma despesa registrada ainda.</p>'}
             </div>
         </section>
     `;
@@ -688,6 +689,14 @@ function renderViewNovaDespesa(grupoId) {
                                 onclick="toggleTodosParticipantes('${grupoId}')">
                             Marcar todos
                         </button>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="opcao-divisao">
+                            <input type="checkbox" id="divisao-personalizada" onchange="atualizarDivisao('${grupoId}')">
+                            Valores diferentes por pessoa
+                        </label>
+                        <div class="grid-cotas" id="cotas-personalizadas" hidden></div>
                     </div>
 
                     <!-- Resumo da divisão (atualizado em tempo real) -->

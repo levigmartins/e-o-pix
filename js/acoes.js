@@ -28,97 +28,167 @@ function toggleTodosParticipantes(grupoId) {
     atualizarDivisao(grupoId);
 }
 
-/**
- * Atualiza o texto do resumo da divisão em tempo real.
- * Calcula: valor total / número de participantes selecionados.
- */
 function atualizarDivisao(grupoId) {
+    sincronizarCotas(grupoId);
+    atualizarResumoDivisao();
+}
+
+function sincronizarCotas(grupoId) {
+    const container = document.getElementById('cotas-personalizadas');
+    const checkbox = document.getElementById('divisao-personalizada');
+    if (!container || !checkbox) return;
+
+    container.hidden = !checkbox.checked;
+
+    const grupo = appState.grupos.find(g => g.id === grupoId);
+    const selecionados = Array.from(document.querySelectorAll('.btn-participante.selecionado'))
+        .map(b => b.dataset.membroId);
+
+    container.querySelectorAll('.linha-cota').forEach(linha => {
+        if (!selecionados.includes(linha.dataset.membroId)) linha.remove();
+    });
+
+    selecionados.forEach(id => {
+        if (container.querySelector(`.linha-cota[data-membro-id="${id}"]`)) return;
+
+        const membro = grupo && grupo.membros.find(m => String(m.id) === id);
+        const linha = document.createElement('div');
+        linha.className = 'linha-cota';
+        linha.dataset.membroId = id;
+
+        const label = document.createElement('label');
+        label.htmlFor = `cota-${id}`;
+        label.textContent = membro && membro.id === appState.usuarioLogado.id ? 'Você' : (membro ? membro.nome : '');
+
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.id = `cota-${id}`;
+        input.className = 'input-cota';
+        input.step = '0.01';
+        input.min = '0';
+        input.placeholder = '0.00';
+        input.addEventListener('input', atualizarResumoDivisao);
+
+        linha.append(label, input);
+        container.appendChild(linha);
+    });
+}
+
+function atualizarResumoDivisao() {
     const inputValor = document.getElementById('valor');
-    const participantesSelecionados = document.querySelectorAll('.btn-participante.selecionado');
+    const checkbox = document.getElementById('divisao-personalizada');
     const textoDivisao = document.getElementById('texto-divisao');
     const valorPorPessoa = document.getElementById('valor-por-pessoa');
 
     if (!inputValor || !textoDivisao || !valorPorPessoa) return;
 
-    const valor = parseFloat(inputValor.value) || 0;
-    const qtd = participantesSelecionados.length;
+    const valor = reaisParaCentavos(inputValor.value) || 0;
+    const qtd = document.querySelectorAll('.btn-participante.selecionado').length;
 
-    const formatar = (v) => new Intl.NumberFormat('pt-BR', { 
-        style: 'currency', 
-        currency: 'BRL' 
-    }).format(v);
+    if (checkbox && checkbox.checked) {
+        const soma = Array.from(document.querySelectorAll('.input-cota'))
+            .reduce((acc, input) => acc + (reaisParaCentavos(input.value || 0) || 0), 0);
+        const diferenca = valor - soma;
+
+        textoDivisao.textContent = `${formatarMoeda(soma / 100)} de ${formatarMoeda(valor / 100)} distribuídos`;
+
+        if (diferenca === 0) {
+            valorPorPessoa.textContent = 'Valores conferem';
+            valorPorPessoa.style.color = 'var(--cor-primaria)';
+        } else {
+            valorPorPessoa.textContent = `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${formatarMoeda(Math.abs(diferenca) / 100)}`;
+            valorPorPessoa.style.color = '#D32F2F';
+        }
+        return;
+    }
 
     if (qtd === 0) {
-        textoDivisao.textContent = `${formatar(valor)} dividido entre 0 pessoas`;
+        textoDivisao.textContent = `${formatarMoeda(valor / 100)} dividido entre 0 pessoas`;
         valorPorPessoa.textContent = `R$ 0,00 cada`;
         valorPorPessoa.style.color = '#D32F2F';
     } else {
-        const porPessoa = valor / qtd;
-        textoDivisao.textContent = `${formatar(valor)} dividido entre ${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}`;
-        valorPorPessoa.textContent = `${formatar(porPessoa)} cada`;
+        textoDivisao.textContent = `${formatarMoeda(valor / 100)} dividido entre ${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}`;
+        valorPorPessoa.textContent = `${formatarMoeda(Math.floor(valor / qtd) / 100)} cada`;
         valorPorPessoa.style.color = 'var(--cor-primaria)';
     }
 }
 
-/**
- * Salva a despesa (simulado).
- * Na F2 vai enviar para o backend.
- */
-function salvarDespesa(event, grupoId) {
+async function salvarDespesa(event, grupoId) {
     event.preventDefault();
 
-    // Coleta os dados do formulário
-    const descricao = document.getElementById('descricao').value;
-    const valor = parseFloat(document.getElementById('valor').value);
+    const descricao = document.getElementById('descricao').value.trim();
+    const valorCentavos = reaisParaCentavos(document.getElementById('valor').value);
     const data = document.getElementById('data').value;
     const categoria = document.getElementById('categoria').value;
-    const pagadorId = document.getElementById('pagador').value;
-    
-    const participantesSelecionados = Array.from(
-        document.querySelectorAll('.btn-participante.selecionado')
-    ).map(b => b.getAttribute('data-membro-id'));
+    const pagadorId = Number(document.getElementById('pagador').value);
+    const personalizada = document.getElementById('divisao-personalizada')?.checked;
 
-    // valida
-    if (participantesSelecionados.length === 0) {
+    const selecionados = Array.from(document.querySelectorAll('.btn-participante.selecionado'))
+        .map(b => Number(b.dataset.membroId));
+
+    if (selecionados.length === 0) {
         alert('Selecione pelo menos um participante.');
         return;
     }
 
-    if (!valor || valor <= 0) {
+    if (!valorCentavos || valorCentavos <= 0) {
         alert('Informe um valor válido.');
         return;
     }
 
-    // Busca o grupo e os nomes
-    const grupo = appState.grupos.find(g => g.id === grupoId);
-    if (!grupo) return;
-
-    const pagador = grupo.membros.find(m => m.id === pagadorId);
-    const nomesParticipantes = participantesSelecionados.map(id => {
-        const m = grupo.membros.find(mem => mem.id === id);
-        return m && m.id === appState.usuarioLogado.id ? 'Você' : (m ? m.nome : '');
+    const participantes = selecionados.map(id => {
+        if (!personalizada) return { user_id: id };
+        const input = document.getElementById(`cota-${id}`);
+        return { user_id: id, cota_centavos: reaisParaCentavos(input && input.value ? input.value : 0) };
     });
 
-    // Cria o objeto da despesa
-    const novaDespesa = {
-        id: 'd' + Date.now(),
-        data: formatarData(data),
-        categoria: categoria,
-        descricao: descricao,
-        valorTotal: valor,
-        pagoPor: pagador && pagador.id === appState.usuarioLogado.id ? 'Você' : (pagador ? pagador.nome : ''),
-        participantes: nomesParticipantes,
-        naoEnvolvido: !nomesParticipantes.includes('Você')
-    };
-
-    // Adiciona ao estado
-    if (!appState.despesas[grupoId]) {
-        appState.despesas[grupoId] = [];
+    if (personalizada) {
+        const soma = participantes.reduce((acc, p) => acc + (p.cota_centavos || 0), 0);
+        if (soma !== valorCentavos) {
+            alert('A soma dos valores por pessoa deve ser igual ao valor da despesa.');
+            return;
+        }
     }
-    appState.despesas[grupoId].unshift(novaDespesa); // Adiciona no início
 
-    // Redireciona de volta para o grupo
+    const botao = event.target.querySelector('button[type="submit"]');
+    if (botao) botao.disabled = true;
+
+    const { ok, dados } = await api(`/grupos/${grupoId}/despesas`, {
+        method: 'POST',
+        body: {
+            descricao,
+            categoria,
+            data,
+            valor_centavos: valorCentavos,
+            pago_por_id: pagadorId,
+            tipo_divisao: personalizada ? 'personalizada' : 'igual',
+            participantes
+        }
+    });
+
+    if (botao) botao.disabled = false;
+
+    if (!ok) {
+        alert(mensagemDeErro(dados, 'Não foi possível salvar a despesa.'));
+        return;
+    }
+
+    await carregarEstadoGrupo(grupoId);
     window.location.hash = `#grupo/${grupoId}`;
+}
+
+async function excluirDespesa(grupoId, despesaId) {
+    if (!confirm('Excluir esta despesa?')) return;
+
+    const { ok, dados } = await api(`/grupos/${grupoId}/despesas/${despesaId}`, { method: 'DELETE' });
+
+    if (!ok) {
+        alert(mensagemDeErro(dados, 'Não foi possível excluir a despesa.'));
+        return;
+    }
+
+    await carregarEstadoGrupo(grupoId);
+    atualizarTelaDoGrupo(grupoId);
 }
 
 /**

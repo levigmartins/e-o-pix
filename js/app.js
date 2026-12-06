@@ -133,6 +133,12 @@ function renderizarApp() {
     
     if (params && params.id) {
         appState.grupoAtivoId = params.id;
+
+        if (!appState.despesasCarregadas[params.id] && appState.grupos.some(g => g.id === params.id)) {
+            appState.despesasCarregadas[params.id] = true;
+            acompanharGrupo(params.id);
+            carregarEstadoGrupo(params.id).then(() => atualizarTelaDoGrupo(params.id));
+        }
     }
 
     const elBreadcrumb = document.getElementById('breadcrumb');
@@ -221,7 +227,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (elNome) elNome.textContent = user.nome;
     if (elAvatar) elAvatar.textContent = iniciais;
 
-    await carregarGrupos();
+    await Promise.all([carregarGrupos(), conectarTempoReal()]);
 
     const codigoPendente = obterConvitePendente();
     if (codigoPendente) {
