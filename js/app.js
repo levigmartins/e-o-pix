@@ -14,12 +14,12 @@ const rotas = {
         },
         breadcrumb: (params) => {
             const grupo = appState.grupos.find(g => g.id === params.id);
-            return `<a href="#grupos">Meus grupos</a> / ${grupo ? grupo.nome : 'Grupo'}`;
+            return `<a href="#grupos">Meus grupos</a> / ${grupo ? escaparHtml(grupo.nome) : 'Grupo'}`;
         },
         renderView: (params) => renderViewGrupoAtivo(params.id),
         renderRightSidebar: (params) => renderRightSidebarGrupoAtivo(params.id),
         acoesHeader: (params) => `
-            <button class="btn-outline">Convidar</button>
+            <button class="btn-outline" onclick="copiarConvite('${params.id}', this)">Convidar</button>
             <button class="btn-primary" onclick="window.location.hash='#grupo/${params.id}/nova-despesa'">
                 + Adicionar despesa
             </button>
@@ -30,7 +30,7 @@ const rotas = {
         breadcrumb: (params) => {
             const grupo = appState.grupos.find(g => g.id === params.id);
             return `<a href="#grupos">Meus grupos</a> / 
-                    <a href="#grupo/${params.id}">${grupo ? grupo.nome : 'Grupo'}</a> / 
+                    <a href="#grupo/${params.id}">${grupo ? escaparHtml(grupo.nome) : 'Grupo'}</a> / 
                     Nova despesa`;
         },
         renderView: (params) => renderViewNovaDespesa(params.id),
@@ -46,7 +46,7 @@ const rotas = {
         breadcrumb: (params) => {
             const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
             const grupo = appState.grupos.find(g => g.id === id);
-            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${grupo.nome}</a> / ` : ''}Fechamento`;
+            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${escaparHtml(grupo.nome)}</a> / ` : ''}Fechamento`;
         },
         renderView: (params) => {
             const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
@@ -67,7 +67,7 @@ const rotas = {
         breadcrumb: (params) => {
             const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
             const grupo = appState.grupos.find(g => g.id === id);
-            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${grupo.nome}</a> / ` : ''}Fechamento`;
+            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${escaparHtml(grupo.nome)}</a> / ` : ''}Fechamento`;
         },
         renderView: (params) => renderViewFechamento(params.id),
         renderRightSidebar: (params) => renderRightSidebarFechamento(params.id),
@@ -82,7 +82,7 @@ const rotas = {
         breadcrumb: (params) => {
             const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
             const grupo = appState.grupos.find(g => g.id === id);
-            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${grupo.nome}</a> / ` : ''}Fechamento`;
+            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${escaparHtml(grupo.nome)}</a> / ` : ''}Fechamento`;
         },
         renderView: (params) => renderViewFechamento(params.id),
         renderRightSidebar: (params) => renderRightSidebarFechamento(params.id),
@@ -182,9 +182,19 @@ function renderizarApp() {
 // Event listeners
 window.addEventListener('hashchange', renderizarApp);
 
+function obterConvitePendente() {
+    const hash = window.location.hash;
+    if (hash.startsWith('#convite/')) {
+        return decodeURIComponent(hash.substring('#convite/'.length));
+    }
+    return sessionStorage.getItem('conviteCodigo');
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const resp = await fetch('/api/me', { credentials: 'same-origin' });
     if (!resp.ok) {
+        const codigo = obterConvitePendente();
+        if (codigo) sessionStorage.setItem('conviteCodigo', codigo);
         window.location.href = 'login.html';
         return;
     }
@@ -211,8 +221,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (elNome) elNome.textContent = user.nome;
     if (elAvatar) elAvatar.textContent = iniciais;
 
-    // 2. Renderiza a rota atual
-    if (!window.location.hash) {
+    await carregarGrupos();
+
+    const codigoPendente = obterConvitePendente();
+    if (codigoPendente) {
+        sessionStorage.removeItem('conviteCodigo');
+        const { ok, dados } = await api('/grupos/entrar', { method: 'POST', body: { codigo: codigoPendente } });
+        if (ok) {
+            const grupo = normalizarGrupo(dados.grupo);
+            salvarGrupoNoEstado(grupo);
+            window.location.hash = `#grupo/${grupo.id}`;
+        } else {
+            alert(mensagemDeErro(dados, 'Não foi possível entrar no grupo.'));
+            window.location.hash = '#grupos';
+        }
+        renderizarApp();
+    } else if (!window.location.hash) {
         window.location.hash = '#grupos';
     } else {
         renderizarApp();

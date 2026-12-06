@@ -1,5 +1,4 @@
 defmodule Backend.Groups do
-  @moduledoc "Grupos, membros e convites."
   import Ecto.Query
 
   alias Ecto.Multi
@@ -7,12 +6,10 @@ defmodule Backend.Groups do
   alias Backend.Accounts.User
   alias Backend.Groups.{Group, Membership}
 
-  # Sem caracteres ambíguos (0/O, 1/I/L).
   @alfabeto ~c"ABCDEFGHJKMNPQRSTUVWXYZ23456789"
   @tamanho_codigo 6
   @tentativas_codigo 5
 
-  @doc "Grupos dos quais o usuário é membro, mais recentes primeiro."
   def list_user_groups(%User{id: user_id}) do
     Group
     |> join(:inner, [g], m in Membership, on: m.group_id == g.id and m.user_id == ^user_id)
@@ -21,7 +18,6 @@ defmodule Backend.Groups do
     |> Repo.all()
   end
 
-  @doc "Retorna o grupo se o usuário for membro, ou nil."
   def get_user_group(%User{id: user_id}, group_id) do
     Group
     |> join(:inner, [g], m in Membership, on: m.group_id == g.id and m.user_id == ^user_id)
@@ -34,7 +30,6 @@ defmodule Backend.Groups do
     Repo.exists?(from m in Membership, where: m.group_id == ^group_id and m.user_id == ^user_id)
   end
 
-  @doc "Cria um grupo com código de convite único; o criador vira membro."
   def create_group(%User{} = user, attrs) do
     do_create_group(user, attrs, @tentativas_codigo)
   end
@@ -66,10 +61,6 @@ defmodule Backend.Groups do
     end
   end
 
-  @doc """
-  Entra em um grupo pelo código de convite. Se o usuário já for membro,
-  retorna o grupo normalmente.
-  """
   def join_by_code(%User{} = user, codigo) when is_binary(codigo) do
     codigo = codigo |> String.trim() |> String.upcase()
 

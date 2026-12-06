@@ -10,54 +10,7 @@ const appState = {
         iniciais: 'MC',
         chavePix: 'mariana.costa@ufv.br'
     },
-    grupos: [
-        {
-            id: 'g1',
-            nome: 'Viagem Ouro Preto',
-            descricao: 'Viagem de fim de ano',
-            codigoConvite: 'K7P2QX',
-            iniciais: 'VO',
-            corFundo: '#FFF3E0',
-            corTexto: '#E65100',
-            membros: [
-                { id: 'u1', nome: 'Mariana', iniciais: 'MC', corFundo: '#E0F2F1', corTexto: '#0B6E61' },
-                { id: 'u2', nome: 'Júlia', iniciais: 'JS', corFundo: '#FCE4EC', corTexto: '#C2185B' },
-                { id: 'u3', nome: 'Gabriel', iniciais: 'GA', corFundo: '#E3F2FD', corTexto: '#1565C0' },
-                { id: 'u4', nome: 'Lucas', iniciais: 'LU', corFundo: '#FFF3E0', corTexto: '#E65100' }
-            ],
-            saldoUsuario: -65.00
-        },
-        {
-            id: 'g2',
-            nome: 'República Casa 12',
-            descricao: 'Despesas da casa',
-            codigoConvite: 'RC12AB',
-            iniciais: 'RC',
-            corFundo: '#E3F2FD',
-            corTexto: '#1565C0',
-            membros: [
-                { id: 'u1', nome: 'Mariana', iniciais: 'MC' },
-                { id: 'u2', nome: 'Júlia', iniciais: 'JS' },
-                { id: 'u5', nome: 'Pedro', iniciais: 'PE' }
-            ],
-            saldoUsuario: 38.40 
-        },
-        {
-            id: 'g3',
-            nome: 'Churrasco do 5º período',
-            descricao: 'Confraternização',
-            codigoConvite: 'CH5P99',
-            iniciais: 'CH',
-            corFundo: '#F3E5F5',
-            corTexto: '#6A1B9A',
-            membros: [
-                { id: 'u1', nome: 'Mariana', iniciais: 'MC' },
-                { id: 'u3', nome: 'Gabriel', iniciais: 'GA' },
-                { id: 'u4', nome: 'Lucas', iniciais: 'LU' }
-            ],
-            saldoUsuario: -22.00
-        }
-    ],
+    grupos: [],
     grupoAtivoId: null, // Definido ao entrar em #grupo/:id
     despesas: {
         'g1': [
@@ -68,6 +21,15 @@ const appState = {
         ]
     }
 };
+
+function escaparHtml(texto) {
+    return String(texto ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 function formatarMoeda(valor) {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);

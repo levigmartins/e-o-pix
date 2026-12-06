@@ -1,5 +1,4 @@
 defmodule Backend.Groups.Payment do
-  @moduledoc "Pagamento registrado ao marcar uma dívida como paga. Valores em centavos."
   use Ecto.Schema
   import Ecto.Changeset
 

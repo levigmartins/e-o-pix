@@ -1,6 +1,4 @@
 defmodule Backend.Fixtures do
-  @moduledoc "Dados de apoio para os testes."
-
   def user_fixture(attrs \\ %{}) do
     n = System.unique_integer([:positive])
 

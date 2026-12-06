@@ -1,5 +1,4 @@
 defmodule Backend.Expenses.Participant do
-  @moduledoc "Membro que consome um item, com sua cota em centavos."
   use Ecto.Schema
   import Ecto.Changeset
 
