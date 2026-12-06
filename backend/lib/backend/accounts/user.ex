@@ -23,9 +23,9 @@ defmodule Backend.Accounts.User do
 
   def registration_changeset(user, attrs) do
     user
-    |> cast(attrs, [:nome,:email,:password, :telefone, :chave_pix])
-    |>validate_required([:nome,:email,:password, :chave_pix])
-    |> validate_format(:email, ~r/^[^\s]+@[^\s]+\.[^\s]+$/,message: "Email inválido")
+    |> cast(attrs, [:nome, :email, :password, :telefone, :chave_pix])
+    |> validate_required([:nome, :email, :password, :chave_pix])
+    |> validate_format(:email, ~r/^[^\s]+@[^\s]+\.[^\s]+$/, message: "Email inválido")
     |> validate_length(:password, min: 6, message: "A senha deve ter pelo menos 6 caracteres")
     |> validate_format(:telefone, ~r/^[\d\s\(\)\-\+]{10,20}$/, message: "telefone inválido")
     |> validate_length(:chave_pix, min: 5, max: 140, message: "chave Pix inválida")
@@ -33,7 +33,9 @@ defmodule Backend.Accounts.User do
     |> put_password_hash()
   end
 
-  defp put_password_hash(%Ecto.Changeset{valid?: true, changes: %{password: password}} = changeset) do
+  defp put_password_hash(
+         %Ecto.Changeset{valid?: true, changes: %{password: password}} = changeset
+       ) do
     salt = :crypto.strong_rand_bytes(16) |> Base.encode64()
     hash = :crypto.pbkdf2_hmac(:sha256, password, salt, 100_000, 32) |> Base.encode64()
     put_change(changeset, :password_hash, "#{salt}$:#{hash}")

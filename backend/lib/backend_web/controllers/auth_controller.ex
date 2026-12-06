@@ -2,19 +2,19 @@ defmodule BackendWeb.AuthController do
   use BackendWeb, :controller
   alias Backend.Accounts
 
-  def register(conn,params) do
+  def register(conn, params) do
     case Accounts.register_user(params) do
       {:ok, user} ->
         conn
-        |>put_session(:user_id, user.id)
-        |>configure_session(renew: true)
-        |>put_status(:created)
-        |>json(%{user: user_json(user)})
+        |> put_session(:user_id, user.id)
+        |> configure_session(renew: true)
+        |> put_status(:created)
+        |> json(%{user: user_json(user)})
 
-        {:error, changeset} ->
+      {:error, changeset} ->
         conn
-        |>put_status(:unprocessable_entity)
-        |>json(%{errors: format_errors(changeset)})
+        |> put_status(:unprocessable_entity)
+        |> json(%{errors: format_errors(changeset)})
     end
   end
 
@@ -22,24 +22,24 @@ defmodule BackendWeb.AuthController do
     case Accounts.authenticate_user(email, password) do
       {:ok, user} ->
         conn
-        |>put_session(:user_id, user.id)
-        |>configure_session(renew: true)
-        |>json(%{user: user_json(user)})
+        |> put_session(:user_id, user.id)
+        |> configure_session(renew: true)
+        |> json(%{user: user_json(user)})
 
       {:error, :unauthorized} ->
         conn
-        |>put_status(:unauthorized)
-        |>json(%{error: "Credenciais inválidas"})
+        |> put_status(:unauthorized)
+        |> json(%{error: "Credenciais inválidas"})
     end
   end
 
   def logout(conn, _params) do
     conn
-    |>configure_session(drop: true)
-    |>json(%{ok: true})
+    |> configure_session(drop: true)
+    |> json(%{ok: true})
   end
 
-  def me(conn,_parms) do
+  def me(conn, _parms) do
     json(conn, %{user: user_json(conn.assigns.current_user)})
   end
 
@@ -55,7 +55,7 @@ defmodule BackendWeb.AuthController do
 
   defp format_errors(changeset) do
     Ecto.Changeset.traverse_errors(changeset, fn {msg, opts} ->
-       Enum.reduce(opts,msg, fn {key, value}, acc ->
+      Enum.reduce(opts, msg, fn {key, value}, acc ->
         String.replace(acc, "%{#{key}}", to_string(value))
       end)
     end)

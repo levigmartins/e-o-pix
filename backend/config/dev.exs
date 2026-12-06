@@ -2,7 +2,10 @@ import Config
 
 # Configure your database
 config :backend, Backend.Repo,
-  database: Path.expand("../backend_dev.db", __DIR__),
+  username: System.get_env("PGUSER", "postgres"),
+  password: System.get_env("PGPASSWORD", "postgres"),
+  hostname: System.get_env("PGHOST", "localhost"),
+  database: "backend_dev",
   pool_size: 5,
   stacktrace: true,
   show_sensitive_data_on_connection_error: true

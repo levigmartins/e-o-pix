@@ -27,10 +27,9 @@ defmodule BackendWeb.Endpoint do
     only: BackendWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
-
-    plug Plug.Static,
+  plug Plug.Static,
     at: "/",
-    from: Path.expand("../../..",__DIR__),
+    from: Path.expand("../../..", __DIR__),
     gzip: false,
     only: ~w(login.html app.html css js)
 

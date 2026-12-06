@@ -32,9 +32,14 @@ defmodule BackendWeb.Router do
   end
 
   scope "/api", BackendWeb do
-  pipe_through [:api, :require_authenticated_user]
+    pipe_through [:api, :require_authenticated_user]
 
-  get "/me", AuthController, :me
+    get "/me", AuthController, :me
+
+    get "/grupos", GroupController, :index
+    post "/grupos", GroupController, :create
+    post "/grupos/entrar", GroupController, :join
+    get "/grupos/:id", GroupController, :show
   end
 
   # Other scopes may use custom stacks.
