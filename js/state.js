@@ -12,14 +12,9 @@ const appState = {
     },
     grupos: [],
     grupoAtivoId: null, // Definido ao entrar em #grupo/:id
-    despesas: {
-        'g1': [
-            { id: 'd1', data: '14 set', categoria: 'Hospedagem', descricao: 'Pousada Recanto', valorTotal: 400.00, pagoPor: 'Júlia', participantes: ['Você', 'Lucas', 'Gabriel', 'Júlia'], naoEnvolvido: false },
-            { id: 'd2', data: '14 set', categoria: 'Bebidas', descricao: 'Cerveja e petiscos', valorTotal: 60.00, pagoPor: 'Lucas', participantes: ['Lucas', 'Gabriel'], naoEnvolvido: true },
-            { id: 'd3', data: '13 set', categoria: 'Transporte', descricao: 'Gasolina (ida)', valorTotal: 120.00, pagoPor: 'Você', participantes: ['Você', 'Lucas', 'Gabriel'], naoEnvolvido: false },
-            { id: 'd4', data: '13 set', categoria: 'Alimentação', descricao: 'Supermercado', valorTotal: 180.00, pagoPor: 'Gabriel', participantes: ['Você', 'Lucas', 'Gabriel', 'Júlia'], naoEnvolvido: false }
-        ]
-    }
+    despesas: {},
+    saldos: {},
+    despesasCarregadas: {}
 };
 
 function escaparHtml(texto) {

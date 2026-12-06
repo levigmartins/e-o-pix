@@ -678,6 +678,46 @@
     font-size: 1rem;
 }
 
+.link-excluir-despesa {
+    display: block;
+    margin-left: auto;
+    margin-top: 4px;
+    background: none;
+    border: none;
+    padding: 0;
+    color: #C62828;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.link-excluir-despesa:hover {
+    text-decoration: underline;
+}
+
+.opcao-divisao {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.grid-cotas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.grid-cotas[hidden] {
+    display: none;
+}
+
+.linha-cota {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
 @media (max-width: 1024px) {
   /* Evita que o módulo Pix estoure quando a coluna central for estreita */
   .pix-box {

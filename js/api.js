@@ -53,7 +53,9 @@ function normalizarGrupo(g) {
             const p = paletasGrupo[m.id % paletasGrupo.length];
             return { id: m.id, nome: m.nome, iniciais: calcularIniciais(m.nome), corFundo: p.fundo, corTexto: p.texto };
         }),
-        saldoUsuario: anterior ? anterior.saldoUsuario : 0
+        saldoUsuario: g.saldo_centavos !== undefined
+            ? g.saldo_centavos / 100
+            : (anterior ? anterior.saldoUsuario : 0)
     };
 }
 
@@ -67,6 +69,7 @@ function salvarGrupoNoEstado(grupo) {
     if (!appState.despesas[grupo.id]) {
         appState.despesas[grupo.id] = [];
     }
+    aplicarSaldos(grupo.id);
 }
 
 async function carregarGrupos() {
@@ -76,4 +79,47 @@ async function carregarGrupos() {
     appState.grupos.forEach(g => {
         if (!appState.despesas[g.id]) appState.despesas[g.id] = [];
     });
+}
+
+function reaisParaCentavos(texto) {
+    const valor = Number(String(texto).replace(',', '.'));
+    return Number.isFinite(valor) ? Math.round(valor * 100) : NaN;
+}
+
+function normalizarDespesa(d) {
+    const euId = appState.usuarioLogado.id;
+    return {
+        id: d.id,
+        data: formatarData(d.data),
+        categoria: d.categoria || 'Outros',
+        descricao: d.descricao,
+        valorTotal: d.valor_centavos / 100,
+        tipoDivisao: d.tipo_divisao,
+        pagoPor: d.pago_por.id === euId ? 'Você' : d.pago_por.nome,
+        participantes: d.participantes.map(p => p.id === euId ? 'Você' : p.nome),
+        naoEnvolvido: !d.participantes.some(p => p.id === euId)
+    };
+}
+
+function aplicarSaldos(grupoId) {
+    const saldos = appState.saldos[grupoId];
+    const grupo = appState.grupos.find(g => g.id === grupoId);
+    if (!saldos || !grupo) return;
+
+    const porId = new Map(saldos.membros.map(m => [m.id, m.saldo_centavos]));
+    grupo.membros.forEach(m => {
+        m.saldo = (porId.get(m.id) || 0) / 100;
+    });
+    grupo.saldoUsuario = (porId.get(appState.usuarioLogado.id) || 0) / 100;
+}
+
+function aplicarEstadoGrupo(grupoId, estado) {
+    appState.despesas[grupoId] = estado.despesas.map(normalizarDespesa);
+    appState.saldos[grupoId] = estado.saldos;
+    aplicarSaldos(grupoId);
+}
+
+async function carregarEstadoGrupo(grupoId) {
+    const { ok, dados } = await api(`/grupos/${grupoId}/despesas`);
+    if (ok) aplicarEstadoGrupo(grupoId, dados);
 }

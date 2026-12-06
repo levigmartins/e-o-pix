@@ -11,6 +11,10 @@ defmodule BackendWeb.Endpoint do
     same_site: "Lax"
   ]
 
+  socket "/socket", BackendWeb.UserSocket,
+    websocket: true,
+    longpoll: false
+
   # socket "/live", Phoenix.LiveView.Socket,
   #   websocket: [connect_info: [session: @session_options]],
   #   longpoll: [connect_info: [session: @session_options]]
@@ -32,6 +36,12 @@ defmodule BackendWeb.Endpoint do
     from: Path.expand("../../..", __DIR__),
     gzip: false,
     only: ~w(login.html app.html css js)
+
+  plug Plug.Static,
+    at: "/vendor",
+    from: :phoenix,
+    gzip: false,
+    only: ~w(phoenix.min.js)
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
