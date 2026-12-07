@@ -95,10 +95,13 @@ defmodule Backend.Expenses do
   def resumo(%Group{} = group) do
     saldos = saldos(group.id)
     nomes = Map.new(group.membros, &{&1.id, &1.nome})
+    chaves = Map.new(group.membros, &{&1.id, &1.chave_pix})
 
     membros =
       saldos
-      |> Enum.map(fn {id, valores} -> Map.merge(valores, %{id: id, nome: Map.get(nomes, id)}) end)
+      |> Enum.map(fn {id, valores} ->
+        Map.merge(valores, %{id: id, nome: Map.get(nomes, id), chave_pix: Map.get(chaves, id)})
+      end)
       |> Enum.sort_by(& &1.id)
 
     transferencias =
@@ -115,6 +118,15 @@ defmodule Backend.Expenses do
       )
 
     %{membros: membros, transferencias: transferencias, total_centavos: total}
+  end
+
+  def valores_do_grupo(group_id) do
+    query =
+      from e in Expense,
+        where: e.group_id == ^group_id,
+        select: e.valor_centavos
+
+    Repo.all(query)
   end
 
   def saldo_do_usuario(group_id, user_id) do

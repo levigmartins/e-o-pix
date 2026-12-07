@@ -4,6 +4,7 @@ defmodule Backend.Groups do
   alias Ecto.Multi
   alias Backend.Repo
   alias Backend.Accounts.User
+  alias Backend.Expenses
   alias Backend.Groups.{Group, Membership}
 
   @alfabeto ~c"ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -83,6 +84,52 @@ defmodule Backend.Groups do
   end
 
   def join_by_code(_user, _codigo), do: {:error, :not_found}
+
+  def encerrar_grupo(%Group{status: "encerrado"}, _user), do: {:error, :encerrado}
+
+  def encerrar_grupo(%Group{} = grupo, %User{} = user) do
+    cond do
+      grupo.criado_por_id != user.id ->
+        {:error, :sem_permissao}
+
+      not todos_quitados?(grupo.id) ->
+        {:error, :pendencias}
+
+      true ->
+        grupo
+        |> Group.status_changeset("encerrado")
+        |> Repo.update()
+    end
+  end
+
+  defp todos_quitados?(group_id) do
+    group_id
+    |> Expenses.saldos()
+    |> Enum.all?(fn {_id, valores} -> valores.saldo_centavos == 0 end)
+  end
+
+  def historico(%User{} = user) do
+    grupos =
+      user
+      |> list_user_groups()
+      |> Enum.map(fn grupo ->
+        valores = Expenses.valores_do_grupo(grupo.id)
+
+        %{
+          grupo: grupo,
+          qtd_despesas: length(valores),
+          total_centavos: Enum.reduce(valores, 0, fn valor, acc -> acc + valor end)
+        }
+      end)
+
+    %{
+      grupos_participados: length(grupos),
+      despesas_registradas: Enum.reduce(grupos, 0, fn item, acc -> acc + item.qtd_despesas end),
+      total_dividido_centavos:
+        Enum.reduce(grupos, 0, fn item, acc -> acc + item.total_centavos end),
+      encerrados: Enum.filter(grupos, fn item -> item.grupo.status == "encerrado" end)
+    }
+  end
 
   defp gerar_codigo do
     alfabeto = List.to_tuple(@alfabeto)

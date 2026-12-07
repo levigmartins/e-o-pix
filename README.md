@@ -31,12 +31,28 @@ O projeto adota uma arquitetura híbrida dividida em dois pontos de entrada:
 
 ## Como testar
 
-Não é necessário instalar dependências nem rodar servidor.
+O front é servido pelo próprio Phoenix, então é preciso subir o backend.
 
-1. Clone o repositório.
-2. Abra o arquivo `login.html` no navegador
-3. Preencha os campos de **Entrar** ou **Criar conta** e envie o formulário para acessar a aplicação.
+**Requisitos:** Elixir 1.19 (compilado para a mesma versão do Erlang/OTP instalada) e PostgreSQL rodando localmente. Por padrão o projeto usa usuário `postgres`, senha `postgres` e host `localhost`; para outros valores, defina `PGUSER`, `PGPASSWORD` e `PGHOST`.
 
-**Observações da F1:**
-- Não há autenticação real: qualquer e-mail/senha válidos (pelas regras de validação do formulário) dão acesso. O usuário logado é sempre o usuário de exemplo definido em `js/state.js`.
-- Os dados são simulados e ficam apenas na memória do navegador. Ao recarregar a página, grupos, despesas e alterações de perfil voltam ao estado inicial.
+```bash
+cd backend
+mix deps.get
+mix ecto.setup    # cria o banco, roda as migrations e os seeds
+mix phx.server
+```
+
+Abra **http://localhost:4000/login.html** (não abra o arquivo direto do disco: o front precisa estar na mesma origem da API).
+
+Os seeds criam três contas de exemplo, todas com a senha `senha123`: `ana@exemplo.com`, `bruno@exemplo.com` e `carla@exemplo.com`. Para testar dois usuários ao mesmo tempo, use uma janela normal e uma anônima.
+
+```bash
+mix test        # roda os testes
+mix ecto.reset  # apaga e recria o banco de desenvolvimento
+```
+
+### Regras do fechamento
+
+- Só **quem recebe** marca uma dívida como paga (e pode desfazer).
+- Só **quem criou** o grupo pode encerrá-lo, e apenas com todas as dívidas quitadas.
+- Grupo encerrado fica somente para consulta, no histórico do perfil.

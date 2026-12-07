@@ -9,6 +9,11 @@ async function conectarTempoReal() {
     socketPhoenix.connect();
 }
 
+function desconectarTempoReal() {
+    if (socketPhoenix) socketPhoenix.disconnect();
+    socketPhoenix = null;
+}
+
 function acompanharGrupo(grupoId) {
     if (!socketPhoenix || canaisGrupo[grupoId]) return;
 

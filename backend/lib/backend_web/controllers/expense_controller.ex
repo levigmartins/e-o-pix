@@ -1,7 +1,8 @@
 defmodule BackendWeb.ExpenseController do
   use BackendWeb, :controller
+  import BackendWeb.Plugs.Grupo, only: [carregar_grupo: 2]
 
-  alias Backend.{Expenses, Groups}
+  alias Backend.Expenses
   alias BackendWeb.{ExpenseJSON, GroupJSON}
 
   plug :carregar_grupo
@@ -65,18 +66,5 @@ defmodule BackendWeb.ExpenseController do
     conn
     |> put_status(:unprocessable_entity)
     |> json(%{error: "Este grupo já foi encerrado"})
-  end
-
-  defp carregar_grupo(conn, _opts) do
-    with {id, ""} <- Integer.parse(conn.params["grupo_id"] || ""),
-         %{} = grupo <- Groups.get_user_group(conn.assigns.current_user, id) do
-      assign(conn, :grupo, grupo)
-    else
-      _ ->
-        conn
-        |> put_status(:not_found)
-        |> json(%{error: "Grupo não encontrado"})
-        |> halt()
-    end
   end
 end
