@@ -63,7 +63,12 @@ function renderViewGrupoAtivo(grupoId) {
     if (!grupo) return '<p>Grupo não encontrado.</p>';
 
     const despesas = appState.despesas[grupoId] || [];
-    
+    const encerrado = grupo.status === 'encerrado';
+
+    const infoGrupo = encerrado
+        ? `${grupo.membros.length} membros · encerrado em <strong>${formatarDataCompleta(grupo.encerradoEm)}</strong> · somente leitura`
+        : `${grupo.membros.length} membros · código de convite <strong>${grupo.codigoConvite}</strong>`;
+
     const listaDespesasHTML = despesas.map(d => {
         const tagsParticipantes = d.participantes.map(p => 
             `<span class="tag-participante ${p === 'Você' ? 'ativo' : ''}">${escaparHtml(p)}</span>`
@@ -87,7 +92,7 @@ function renderViewGrupoAtivo(grupoId) {
                 <div class="despesa-valor">
                     <strong>${formatarMoeda(d.valorTotal)}</strong>
                     ${badgeNaoEnvolvido}
-                    <button type="button" class="link-excluir-despesa" onclick="excluirDespesa('${grupoId}', ${d.id})" aria-label="Excluir ${escaparHtml(d.descricao)}">Excluir</button>
+                    ${encerrado ? '' : `<button type="button" class="link-excluir-despesa" onclick="excluirDespesa('${grupoId}', ${d.id})" aria-label="Excluir ${escaparHtml(d.descricao)}">Excluir</button>`}
                 </div>
             </div>
         `;
@@ -99,7 +104,7 @@ function renderViewGrupoAtivo(grupoId) {
                 <div class="avatar-grupo" style="background:${grupo.corFundo}; color:${grupo.corTexto}; width:48px; height:48px; font-size:1.2rem;">${grupo.iniciais}</div>
                 <div>
                     <h2>${escaparHtml(grupo.nome)}</h2>
-                    <span class="texto-suave">${grupo.membros.length} membros · código de convite <strong>${grupo.codigoConvite}</strong></span>
+                    <span class="texto-suave">${infoGrupo}</span>
                 </div>
             </div>
 
@@ -120,7 +125,7 @@ function renderViewGrupoAtivo(grupoId) {
  * Gera o HTML da visão "Fechamento" completa.
  * Inclui demonstrativo, tabela de saldos, transferências e módulo Pix.
  */
-function renderViewFechamento(grupoId = 'g1') {
+function renderViewFechamento(grupoId) {
     const grupo = appState.grupos.find(g => g.id === grupoId);
     
     if (!grupo) {
@@ -130,6 +135,20 @@ function renderViewFechamento(grupoId = 'g1') {
                     <h3>Grupo não encontrado</h3>
                     <p class="texto-suave" style="margin: 8px 0 24px;">O grupo solicitado não existe ou foi removido.</p>
                     <button class="btn-primary" onclick="window.location.hash='#grupos'">Ver meus grupos</button>
+                </div>
+            </section>
+        `;
+    }
+
+    const encerrado = grupo.status === 'encerrado';
+    const souCriador = grupo.criadoPorId === appState.usuarioLogado.id;
+
+    // Os saldos chegam do backend; antes disso ainda não dá para saber se há fechamento.
+    if (!appState.saldos[grupoId]) {
+        return `
+            <section id="view-fechamento" class="view-section">
+                <div class="card-tabela" style="text-align: center; padding: 48px 24px;">
+                    <p class="texto-suave">Carregando fechamento...</p>
                 </div>
             </section>
         `;
@@ -148,7 +167,7 @@ function renderViewFechamento(grupoId = 'g1') {
                     </p>
                     <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
                         <button class="btn-outline" onclick="window.location.hash='#grupo/${grupo.id}'">Voltar ao grupo</button>
-                        <button class="btn-primary" onclick="window.location.hash='#grupo/${grupo.id}/nova-despesa'">+ Adicionar despesa</button>
+                        ${encerrado ? '' : `<button class="btn-primary" onclick="window.location.hash='#grupo/${grupo.id}/nova-despesa'">+ Adicionar despesa</button>`}
                     </div>
                 </div>
             </section>
@@ -168,7 +187,7 @@ function renderViewFechamento(grupoId = 'g1') {
     const linhasSaldos = fechamento.membros.map(m => {
         const classeSaldo = m.saldo >= 0 ? 'positivo' : 'negativo';
         const sinal = m.saldo >= 0 ? '+' : '-';
-        const nomeExibicao = m.isVoce ? `${m.nome} (você)` : m.nome;
+        const nomeExibicao = m.isVoce ? `${escaparHtml(m.nome)} (você)` : escaparHtml(m.nome);
         const classeLinha = m.isVoce ? 'linha-destaque' : '';
 
         return `
@@ -186,15 +205,47 @@ function renderViewFechamento(grupoId = 'g1') {
         return renderTransferencia(t, grupoId);
     }).join('');
 
-    // ===== 4. Botão "Encerrar grupo" =====
+    // ===== 4. Encerrar grupo =====
+    // Só quem criou o grupo encerra, e só depois que todas as dívidas foram quitadas.
     const podeEncerrar = transferenciasPagas === totalTransferencias;
-    const btnEncerrar = podeEncerrar
-        ? `<button class="btn-primary" onclick="alert('Grupo encerrado! (Simulação)')">Encerrar grupo</button>`
-        : `<button class="btn-primary" disabled 
-                   title="Disponível quando todos os pagamentos forem confirmados"
-                   style="opacity: 0.4; cursor: not-allowed;">
-               Encerrar grupo
-           </button>`;
+    let blocoEncerrar;
+
+    if (encerrado) {
+        blocoEncerrar = `
+            <p class="texto-suave" style="font-size: 0.85rem;">
+                Grupo encerrado em <strong>${formatarDataCompleta(grupo.encerradoEm)}</strong>. Este extrato é somente leitura.
+            </p>`;
+    } else if (!souCriador) {
+        blocoEncerrar = `
+            <p class="texto-suave" style="font-size: 0.85rem;">
+                Só quem criou o grupo pode encerrá-lo${podeEncerrar ? '.' : ', depois que todos os pagamentos forem confirmados.'}
+            </p>`;
+    } else if (podeEncerrar) {
+        blocoEncerrar = `
+            <button class="btn-primary" onclick="encerrarGrupo('${grupo.id}')">Encerrar grupo</button>
+            <p class="texto-suave" style="font-size: 0.85rem; margin-top: 8px;">
+                Todos os pagamentos foram confirmados. Você pode encerrar o grupo.
+            </p>`;
+    } else {
+        blocoEncerrar = `
+            <button class="btn-primary" disabled
+                    title="Disponível quando todos os pagamentos forem confirmados"
+                    style="opacity: 0.4; cursor: not-allowed;">
+                Encerrar grupo
+            </button>
+            <p class="texto-suave" style="font-size: 0.85rem; margin-top: 8px;">
+                Disponível quando todos os pagamentos forem confirmados.
+            </p>`;
+    }
+
+    let textoStatus;
+    if (encerrado) {
+        textoStatus = 'Grupo encerrado';
+    } else if (podeEncerrar) {
+        textoStatus = '✓ Todos os pagamentos confirmados';
+    } else {
+        textoStatus = `Em acerto · ${transferenciasPagas} de ${totalTransferencias} pagamentos`;
+    }
 
     return `
         <section id="view-fechamento" class="view-section">
@@ -204,9 +255,7 @@ function renderViewFechamento(grupoId = 'g1') {
                 <div>
                     <h2>Fechamento de conta</h2>
                     <div class="badge-status-fechamento ${podeEncerrar ? 'concluido' : 'em-andamento'}">
-                        ${podeEncerrar 
-                            ? '✓ Todos os pagamentos confirmados' 
-                            : `Em acerto · ${transferenciasPagas} de ${totalTransferencias} pagamentos`}
+                        ${textoStatus}
                     </div>
                 </div>
                 <div class="fechamento-progresso">
@@ -271,18 +320,13 @@ function renderViewFechamento(grupoId = 'g1') {
                     O menor número de Pix para todo mundo ficar zerado
                 </p>
                 <div class="lista-transferencias">
-                    ${listaTransferencias}
+                    ${listaTransferencias || '<p class="texto-suave">Ninguém deve nada para ninguém neste grupo.</p>'}
                 </div>
             </div>
 
             <!-- Botão Encerrar Grupo -->
             <div class="card-encerrar-grupo">
-                ${btnEncerrar}
-                <p class="texto-suave" style="font-size: 0.85rem; margin-top: 8px;">
-                    ${podeEncerrar 
-                        ? 'Todos os pagamentos foram confirmados. Você pode encerrar o grupo.' 
-                        : 'Disponível quando todos os pagamentos forem confirmados.'}
-                </p>
+                ${blocoEncerrar}
             </div>
 
         </section>
@@ -293,22 +337,35 @@ function renderViewFechamento(grupoId = 'g1') {
 // gera o HTML de um item de transferência, pago ou pendente, quando o usario é devedor exibe o modulo pix
  
 function renderTransferencia(t, grupoId) {
+    const grupo = appState.grupos.find(g => g.id === grupoId);
+    const encerrado = grupo && grupo.status === 'encerrado';
     const isPago = t.status === 'pago';
     const usuarioLogado = appState.usuarioLogado;
     const isDevedor = t.devedorId === usuarioLogado.id;
-    const textoDevedor = isDevedor ? 'Você' : t.devedorNome;
+    const isCredor = t.credorId === usuarioLogado.id;
+    const nomeCredor = escaparHtml(t.credorNome);
+    const textoDevedor = isDevedor ? 'Você' : escaparHtml(t.devedorNome);
+    const textoCredor = isCredor ? 'você' : nomeCredor;
 
     // Status badge
     const badge = isPago
         ? `<span class="badge-pago">Pago em ${t.dataPagamento}</span>`
         : `<span class="badge-pendente">Pendente</span>`;
 
-    const acao = isPago
-        ? `<button class="btn-outline-sm" onclick="desfazerPagamento('${grupoId}', '${t.id}')">Desfazer</button>`
-        : `<button class="btn-primary" style="width: fit-content; padding: 8px 16px; font-size: 0.85rem;" 
+    // Só quem recebe confirma (ou desfaz) o pagamento.
+    let acao = '';
+    if (isPago) {
+        if (isCredor && !encerrado) {
+            acao = `<button class="btn-outline-sm" onclick="desfazerPagamento('${grupoId}', '${t.id}')">Desfazer</button>`;
+        }
+    } else if (isCredor) {
+        acao = `<button class="btn-primary" style="width: fit-content; padding: 8px 16px; font-size: 0.85rem;" 
                    onclick="marcarComoPago('${grupoId}', '${t.id}')">
                Marcar como pago
            </button>`;
+    } else {
+        acao = `<span class="texto-suave" style="font-size: 0.8rem;">${nomeCredor} confirma o recebimento</span>`;
+    }
 
     // Só aparece para o devedor em transferencias pendentes
     const moduloPix = (!isPago && isDevedor) ? `
@@ -358,17 +415,16 @@ function renderTransferencia(t, grupoId) {
             </div>
             
             <div class="pix-info">
-                <span class="pix-info-label">Chave Pix de ${t.credorNome} (${t.tipoChavePix})</span>
+                <span class="pix-info-label">Chave Pix de ${nomeCredor} (${t.tipoChavePix})</span>
                 <div class="pix-chave">
-                    <input type="text" value="${t.chavePixCredor}" readonly id="pix-chave-${t.id}">
-                    <button class="btn-outline-sm" onclick="copiarChavePix('${t.chavePixCredor}', this)">
+                    <input type="text" value="${escaparHtml(t.chavePixCredor)}" readonly id="pix-chave-${t.id}">
+                    <button class="btn-outline-sm" onclick="copiarChavePix(document.getElementById('pix-chave-${t.id}').value, this)">
                         Copiar chave
                     </button>
                 </div>
-                <button class="btn-primary" style="margin-top: 8px; width: fit-content; padding: 8px 16px; font-size: 0.85rem;"
-                        onclick="marcarComoPago('${grupoId}', '${t.id}')">
-                    Marcar como pago
-                </button>
+                <p class="texto-suave" style="margin-top: 8px; font-size: 0.85rem;">
+                    Depois de fazer o Pix, peça para ${nomeCredor} marcar como pago.
+                </p>
             </div>
         </div>
     ` : '';
@@ -379,7 +435,7 @@ function renderTransferencia(t, grupoId) {
                 <span class="transferencia-texto">
                     <strong>${textoDevedor}</strong> paga 
                     <strong>${formatarMoeda(t.valor)}</strong> para 
-                    <strong>${t.credorNome}</strong>
+                    <strong>${textoCredor}</strong>
                 </span>
                 <div class="transferencia-acoes">
                     ${badge}
@@ -393,22 +449,46 @@ function renderTransferencia(t, grupoId) {
 
 // Gera o HTML da visão "Perfil" (#perfil)
 function renderViewPerfil() {
+    const usuario = appState.usuarioLogado;
+    const historico = appState.historico;
+
+    const membroDesde = usuario.membroDesde
+        ? `Membro desde ${new Date(usuario.membroDesde).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`
+        : '';
+
+    let linhasEncerrados;
+    if (!historico) {
+        linhasEncerrados = '<tr><td colspan="5" class="texto-suave">Carregando...</td></tr>';
+    } else if (historico.encerrados.length === 0) {
+        linhasEncerrados = '<tr><td colspan="5" class="texto-suave">Nenhum grupo encerrado ainda.</td></tr>';
+    } else {
+        linhasEncerrados = historico.encerrados.map(g => `
+            <tr>
+                <td>${escaparHtml(g.nome)}</td>
+                <td>${g.encerradoEm}</td>
+                <td>${g.qtdMembros}</td>
+                <td>${formatarMoeda(g.total)}</td>
+                <td><a href="#grupo/${g.id}" class="link-primario">Ver extrato</a></td>
+            </tr>
+        `).join('');
+    }
+
     return `
         <section id="view-perfil" class="view-section">
             <div class="perfil-header">
-                <div class="avatar-grande">MC</div>
+                <div class="avatar-grande">${escaparHtml(usuario.iniciais)}</div>
                 <div>
                     <h2>Perfil</h2>
-                    <span class="texto-suave">Membro desde março de 2025</span>
+                    <span class="texto-suave">${membroDesde}</span>
                 </div>
             </div>
 
             <div class="card-resumo">
                 <h3>Sua participação</h3>
                 <div class="grid-resumo">
-                    <div class="resumo-item"><span>Grupos participados</span><strong>12</strong></div>
-                    <div class="resumo-item"><span>Despesas registradas</span><strong>47</strong></div>
-                    <div class="resumo-item"><span>Total já dividido</span><strong>R$ 4.215,30</strong></div>
+                    <div class="resumo-item"><span>Grupos participados</span><strong>${historico ? historico.gruposParticipados : '—'}</strong></div>
+                    <div class="resumo-item"><span>Despesas registradas</span><strong>${historico ? historico.despesasRegistradas : '—'}</strong></div>
+                    <div class="resumo-item"><span>Total já dividido</span><strong>${historico ? formatarMoeda(historico.totalDividido) : '—'}</strong></div>
                 </div>
             </div>
 
@@ -417,19 +497,19 @@ function renderViewPerfil() {
                 <div class="grid-2-col">
                     <div>
                         <label for="perfil-nome">Nome completo</label>
-                        <input type="text" id="perfil-nome" name="nome" value="${appState.usuarioLogado.nome}" required autocomplete="name">
+                        <input type="text" id="perfil-nome" name="nome" value="${escaparHtml(usuario.nome)}" required autocomplete="name">
                     </div>
                     <div>
                         <label for="perfil-email">E-mail</label>
-                        <input type="email" id="perfil-email" name="email" value="${appState.usuarioLogado.email}" required autocomplete="email">
+                        <input type="email" id="perfil-email" name="email" value="${escaparHtml(usuario.email)}" required autocomplete="email">
                     </div>
                     <div>
                         <label for="perfil-telefone">Telefone</label>
-                        <input type="tel" id="perfil-telefone" name="telefone" value="(31) 98765-4321" autocomplete="tel">
+                        <input type="tel" id="perfil-telefone" name="telefone" value="${escaparHtml(usuario.telefone)}" placeholder="(31) 99999-0000" autocomplete="tel">
                     </div>
                     <div>
                         <label for="perfil-pix">Chave Pix</label>
-                        <input type="text" id="perfil-pix" name="chavePix" value="${appState.usuarioLogado.chavePix}" required>
+                        <input type="text" id="perfil-pix" name="chavePix" value="${escaparHtml(usuario.chavePix)}" required>
                     </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 12px; margin-top: 16px;">
@@ -447,9 +527,7 @@ function renderViewPerfil() {
                             <tr><th>Grupo</th><th>Encerrado em</th><th>Membros</th><th>Total</th><th></th></tr>
                         </thead>
                         <tbody>
-                            <tr><td>Calourada 2026/1</td><td>20/04/2026</td><td>9</td><td>R$ 612,00</td><td><a href="#" class="link-primario">Ver extrato</a></td></tr>
-                            <tr><td>Aniversário da Bia</td><td>02/03/2026</td><td>6</td><td>R$ 348,90</td><td><a href="#" class="link-primario">Ver extrato</a></td></tr>
-                            <tr><td>Viagem Capítulo</td><td>18/01/2026</td><td>5</td><td>R$ 1.120,00</td><td><a href="#" class="link-primario">Ver extrato</a></td></tr>
+                            ${linhasEncerrados}
                         </tbody>
                     </table>
                 </div>
@@ -523,8 +601,8 @@ function renderRightSidebarGrupoAtivo(grupoId) {
     `;
 }
 
-function renderRightSidebarFechamento(grupoId = 'g1') {
-    const fechamento = appState.fechamentos[grupoId];
+function renderRightSidebarFechamento(grupoId) {
+    const fechamento = appState.grupos.some(g => g.id === grupoId) ? appState.fechamentos[grupoId] : null;
     if (!fechamento) {
         return `
             <div class="rs-section">
@@ -544,7 +622,8 @@ function renderRightSidebarFechamento(grupoId = 'g1') {
 
     const transferenciasHTML = fechamento.transferencias.map(t => {
         const isPago = t.status === 'pago';
-        const textoDevedor = t.devedorId === appState.usuarioLogado.id ? 'Você' : t.devedorNome;
+        const textoDevedor = t.devedorId === appState.usuarioLogado.id ? 'Você' : escaparHtml(t.devedorNome);
+        const textoCredor = t.credorId === appState.usuarioLogado.id ? 'você' : escaparHtml(t.credorNome);
         const badge = isPago
             ? `<span class="badge-pago">Pago</span>`
             : `<span class="badge-pendente">Pendente</span>`;
@@ -552,7 +631,7 @@ function renderRightSidebarFechamento(grupoId = 'g1') {
         return `
             <div class="rs-card-pendencia">
                 <div class="rs-pendencia-header">
-                    <span class="rs-pendencia-nome">${textoDevedor} → ${t.credorNome}</span>
+                    <span class="rs-pendencia-nome">${textoDevedor} → ${textoCredor}</span>
                     ${badge}
                 </div>
             </div>
@@ -576,7 +655,7 @@ function renderRightSidebarFechamento(grupoId = 'g1') {
             ${transferenciasHTML}
             
             <button class="rs-btn-outline" style="margin-top: 24px;" 
-                    onclick="window.location.hash='#grupo/g1'">
+                    onclick="window.location.hash='#grupo/${grupoId}'">
                 Voltar ao grupo
             </button>
         </div>
@@ -584,14 +663,20 @@ function renderRightSidebarFechamento(grupoId = 'g1') {
 }
 
 function renderRightSidebarPerfil() {
+    const ativos = appState.grupos.filter(g => g.status !== 'encerrado');
+    const deve = ativos.filter(g => g.saldoUsuario < 0).reduce((acc, g) => acc + Math.abs(g.saldoUsuario), 0);
+    const recebe = ativos.filter(g => g.saldoUsuario > 0).reduce((acc, g) => acc + g.saldoUsuario, 0);
+    const saldo = recebe - deve;
+    const classeSaldo = saldo >= 0 ? 'positivo' : 'negativo';
+
     return `
         <div class="rs-section">
             <h3 class="rs-title">Resumo geral</h3>
-            <div class="rs-row"><span class="rs-label">Você deve</span><span class="rs-value negativo">R$ 87,00</span></div>
-            <div class="rs-row"><span class="rs-label">Você recebe</span><span class="rs-value positivo">R$ 38,40</span></div>
+            <div class="rs-row"><span class="rs-label">Você deve</span><span class="rs-value negativo">${formatarMoeda(deve)}</span></div>
+            <div class="rs-row"><span class="rs-label">Você recebe</span><span class="rs-value positivo">${formatarMoeda(recebe)}</span></div>
             <div class="rs-divider"></div>
-            <div class="rs-row destaque"><span class="rs-label">Saldo total</span><span class="rs-value negativo">- R$ 48,60</span></div>
-            <p class="rs-subtitle" style="margin-top: 16px;">3 grupos ativos</p>
+            <div class="rs-row destaque"><span class="rs-label">Saldo total</span><span class="rs-value ${classeSaldo}">${saldo < 0 ? '- ' : ''}${formatarMoeda(Math.abs(saldo))}</span></div>
+            <p class="rs-subtitle" style="margin-top: 16px;">${ativos.length} ${ativos.length === 1 ? 'grupo ativo' : 'grupos ativos'}</p>
             <button class="rs-btn-outline" style="margin-top: 24px;" onclick="window.location.hash='#grupos'">Ver meus grupos</button>
         </div>
     `;
@@ -601,6 +686,9 @@ function renderRightSidebarPerfil() {
 function renderViewNovaDespesa(grupoId) {
     const grupo = appState.grupos.find(g => g.id === grupoId);
     if (!grupo) return '<p>Grupo não encontrado.</p>';
+    if (grupo.status === 'encerrado') {
+        return '<p class="texto-suave">Este grupo já foi encerrado e não aceita novas despesas.</p>';
+    }
 
     const usuarioLogado = appState.usuarioLogado;
 

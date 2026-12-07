@@ -5,7 +5,8 @@ defmodule BackendWeb.ExpenseJSON do
   def estado(grupo) do
     %{
       despesas: grupo.id |> Expenses.list_group_expenses() |> Enum.map(&despesa/1),
-      saldos: saldos(grupo)
+      saldos: saldos(grupo),
+      pagamentos: BackendWeb.PaymentJSON.lista(grupo)
     }
   end
 

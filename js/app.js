@@ -18,12 +18,27 @@ const rotas = {
         },
         renderView: (params) => renderViewGrupoAtivo(params.id),
         renderRightSidebar: (params) => renderRightSidebarGrupoAtivo(params.id),
-        acoesHeader: (params) => `
-            <button class="btn-outline" onclick="copiarConvite('${params.id}', this)">Convidar</button>
-            <button class="btn-primary" onclick="window.location.hash='#grupo/${params.id}/nova-despesa'">
-                + Adicionar despesa
-            </button>
-        `
+        acoesHeader: (params) => {
+            const grupo = appState.grupos.find(g => g.id === params.id);
+            if (!grupo) return '';
+
+            // Grupo encerrado é somente leitura: sem convidar, adicionar ou encerrar.
+            if (grupo.status === 'encerrado') {
+                return `<span class="badge-pago">Encerrado em ${formatarDataCompleta(grupo.encerradoEm)}</span>`;
+            }
+
+            const btnEncerrar = grupo.criadoPorId === appState.usuarioLogado.id
+                ? `<button class="btn-outline" onclick="encerrarGrupo('${grupo.id}')">Encerrar grupo</button>`
+                : '';
+
+            return `
+                ${btnEncerrar}
+                <button class="btn-outline" onclick="copiarConvite('${grupo.id}', this)">Convidar</button>
+                <button class="btn-primary" onclick="window.location.hash='#grupo/${grupo.id}/nova-despesa'">
+                    + Adicionar despesa
+                </button>
+            `;
+        }
     },
     '#grupo/:id/nova-despesa': {
         titulo: 'Nova despesa',
@@ -129,8 +144,32 @@ function resolverRota() {
 }
 
 function renderizarApp() {
+    const hashDaTela = window.location.hash;
+
+    // "Fechamento" no menu não tem id: vai para o grupo aberto por último
+    // ou, se não houver, para o primeiro grupo ativo.
+    if (hashDaTela === '#fechamento') {
+        const grupo = appState.grupos.find(g => g.id === appState.grupoAtivoId)
+            || appState.grupos.find(g => g.status !== 'encerrado');
+        if (grupo) {
+            window.location.hash = `#fechamento/${grupo.id}`;
+            return;
+        }
+    }
+
+    // O histórico do perfil é buscado toda vez que a tela é aberta.
+    if (hashDaTela === '#perfil' && !appState.carregandoHistorico) {
+        appState.carregandoHistorico = true;
+        carregarHistorico()
+            .catch(() => {})
+            .then(() => {
+                if (window.location.hash === '#perfil') renderizarApp();
+                appState.carregandoHistorico = false;
+            });
+    }
+
     const { rota, params } = resolverRota();
-    
+
     if (params && params.id) {
         appState.grupoAtivoId = params.id;
 
@@ -206,26 +245,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const { user } = await resp.json();
-    const iniciais = user.nome
-        .split(' ')
-        .map(n => n[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase();
-
-    appState.usuarioLogado = {
-        id: user.id,
-        nome: user.nome,
-        email: user.email,
-        chavePix: user.chave_pix,
-        iniciais: iniciais
-    };
-
-    
-    const elNome = document.querySelector('.user-name');
-    const elAvatar = document.querySelector('.user-profile-footer .avatar');
-    if (elNome) elNome.textContent = user.nome;
-    if (elAvatar) elAvatar.textContent = iniciais;
+    definirUsuarioLogado(user);
 
     await Promise.all([carregarGrupos(), conectarTempoReal()]);
 
@@ -257,6 +277,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 method: 'POST',
                 credentials: 'same-origin'
             });
+            desconectarTempoReal();
             window.location.href = 'login.html';
         });
     }

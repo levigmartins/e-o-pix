@@ -43,13 +43,26 @@ defmodule BackendWeb.AuthController do
     json(conn, %{user: user_json(conn.assigns.current_user)})
   end
 
+  def update(conn, params) do
+    case Accounts.update_user(conn.assigns.current_user, params) do
+      {:ok, user} ->
+        json(conn, %{user: user_json(user)})
+
+      {:error, changeset} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{errors: format_errors(changeset)})
+    end
+  end
+
   defp user_json(user) do
     %{
       id: user.id,
       nome: user.nome,
       email: user.email,
       telefone: user.telefone,
-      chave_pix: user.chave_pix
+      chave_pix: user.chave_pix,
+      membro_desde: user.inserted_at
     }
   end
 

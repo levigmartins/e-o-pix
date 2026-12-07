@@ -51,19 +51,21 @@ formCriar.addEventListener("submit", async function (event) {
     const email = document.querySelector("#criar-email").value.trim();
     const password = document.querySelector("#criar-senha").value.trim();
     const chave_pix = document.querySelector("#criar-pix").value.trim();
+    const telefone = document.querySelector("#criar-telefone").value.trim();
 
     const resp = await fetch("/api/auth/register", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         credentials: "same-origin",
-        body: JSON.stringify({nome, email, password, chave_pix})
+        body: JSON.stringify({nome, email, password, chave_pix, telefone})
     });
 
     const data = await resp.json();
     if (resp.ok) {
         window.location.href = "app.html#grupos";
     } else {
-        alert(data.error || "Erro ao criar conta. Tente novamente.");
+        const erros = data.errors ? Object.values(data.errors).flat().join(" ") : "";
+        alert(data.error || erros || "Erro ao criar conta. Tente novamente.");
     }
 });
 

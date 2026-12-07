@@ -12,6 +12,7 @@ defmodule Backend.Groups.Group do
     field :descricao, :string
     field :codigo_convite, :string
     field :status, :string, default: "ativo"
+    field :encerrado_em, :utc_datetime
 
     belongs_to :criado_por, User
     has_many :memberships, Membership
@@ -37,5 +38,19 @@ defmodule Backend.Groups.Group do
     group
     |> change(status: status)
     |> validate_inclusion(:status, @status)
+    |> put_encerrado_em()
+  end
+
+  # Mesma ideia do put_pass_hash/1 visto em aula: só mexe no changeset
+  # quando ele é válido e a mudança de status é para "encerrado".
+  defp put_encerrado_em(changeset) do
+    case changeset do
+      %Ecto.Changeset{valid?: true, changes: %{status: "encerrado"}} ->
+        agora = DateTime.truncate(DateTime.utc_now(), :second)
+        put_change(changeset, :encerrado_em, agora)
+
+      _ ->
+        changeset
+    end
   end
 end

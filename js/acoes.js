@@ -202,36 +202,62 @@ function formatarData(dataISO) {
     return `${dia} ${meses[parseInt(mes) - 1]}`;
 }
 
-function marcarComoPago(grupoId, transferenciaId) {
+// Registra no backend que a transferência sugerida foi paga.
+// O id da transferência pendente é "de-para"; os valores vêm do fechamento montado.
+async function marcarComoPago(grupoId, transferenciaId) {
     const fechamento = appState.fechamentos[grupoId];
     if (!fechamento) return;
 
-    const transferencia = fechamento.transferencias.find(t => t.id === transferenciaId);
+    const transferencia = fechamento.transferencias.find(t => t.id === transferenciaId && t.status === 'pendente');
     if (!transferencia) return;
 
-    // Atualiza o status
-    transferencia.status = 'pago';
-    
-    // Data de hoje
-    const hoje = new Date();
-    const dia = String(hoje.getDate()).padStart(2, '0');
-    const mes = String(hoje.getMonth() + 1).padStart(2, '0');
-    transferencia.dataPagamento = `${dia}/${mes}`;
+    const { ok, dados } = await api(`/grupos/${grupoId}/pagamentos`, {
+        method: 'POST',
+        body: {
+            de_id: transferencia.devedorId,
+            para_id: transferencia.credorId,
+            valor_centavos: transferencia.valorCentavos
+        }
+    });
 
-    renderizarApp();
+    if (!ok) {
+        alert(mensagemDeErro(dados, 'Não foi possível registrar o pagamento.'));
+    }
+
+    await carregarEstadoGrupo(grupoId);
+    atualizarTelaDoGrupo(grupoId);
 }
 
-function desfazerPagamento(grupoId, transferenciaId) {
-    const fechamento = appState.fechamentos[grupoId];
-    if (!fechamento) return;
+// Apaga o pagamento; a dívida volta a aparecer como pendente.
+async function desfazerPagamento(grupoId, pagamentoId) {
+    if (!confirm('Desfazer este pagamento? A dívida volta a ficar pendente.')) return;
 
-    const transferencia = fechamento.transferencias.find(t => t.id === transferenciaId);
-    if (!transferencia) return;
+    const { ok, dados } = await api(`/grupos/${grupoId}/pagamentos/${pagamentoId}`, { method: 'DELETE' });
 
-    transferencia.status = 'pendente';
-    delete transferencia.dataPagamento;
+    if (!ok) {
+        alert(mensagemDeErro(dados, 'Não foi possível desfazer o pagamento.'));
+    }
 
-    renderizarApp();
+    await carregarEstadoGrupo(grupoId);
+    atualizarTelaDoGrupo(grupoId);
+}
+
+async function encerrarGrupo(grupoId) {
+    const grupo = appState.grupos.find(g => g.id === grupoId);
+    if (!grupo) return;
+
+    if (!confirm(`Encerrar o grupo "${grupo.nome}"? Depois disso ele fica somente para consulta.`)) return;
+
+    const { ok, dados } = await api(`/grupos/${grupoId}/encerrar`, { method: 'POST' });
+
+    if (!ok) {
+        alert(mensagemDeErro(dados, 'Não foi possível encerrar o grupo.'));
+        return;
+    }
+
+    salvarGrupoNoEstado(normalizarGrupo(dados.grupo));
+    appState.historico = null;
+    atualizarTelaDoGrupo(grupoId);
 }
 
 function copiarChavePix(chave, botao) {
@@ -360,25 +386,34 @@ function copiarConvite(grupoId, botao) {
     copiarChavePix(`${window.location.origin}/app.html#convite/${grupo.codigoConvite}`, botao);
 }
 
-function salvarPerfil(event) {
+async function salvarPerfil(event) {
     event.preventDefault();
 
     const inputNome = document.getElementById('perfil-nome');
     const inputEmail = document.getElementById('perfil-email');
+    const inputTelefone = document.getElementById('perfil-telefone');
     const inputPix = document.getElementById('perfil-pix');
     const feedback = document.getElementById('feedback-salvar-perfil');
 
     if (!inputNome || !inputEmail || !inputPix) return;
 
-    appState.usuarioLogado.nome = inputNome.value.trim();
-    appState.usuarioLogado.email = inputEmail.value.trim();
-    appState.usuarioLogado.chavePix = inputPix.value.trim();
+    const { ok, dados } = await api('/me', {
+        method: 'PUT',
+        body: {
+            nome: inputNome.value.trim(),
+            email: inputEmail.value.trim(),
+            telefone: inputTelefone ? inputTelefone.value.trim() : '',
+            chave_pix: inputPix.value.trim()
+        }
+    });
 
-    // Atualiza nome na barra lateral
-    const elUserName = document.querySelector('.user-name');
-    if (elUserName) {
-        elUserName.textContent = appState.usuarioLogado.nome;
+    if (!ok) {
+        alert(mensagemDeErro(dados, 'Não foi possível salvar o perfil.'));
+        return;
     }
+
+    // Atualiza o appState e o nome/avatar da barra lateral
+    definirUsuarioLogado(dados.user);
 
     if (feedback) {
         feedback.style.display = 'inline';

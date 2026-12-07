@@ -50,4 +50,74 @@ defmodule BackendWeb.GroupControllerTest do
 
     assert build_conn() |> logar(user) |> get(~p"/api/grupos/abc") |> json_response(404)
   end
+
+  test "encerrar grupo e consultar o histórico", %{conn: conn} do
+    ana = user_fixture(%{"nome" => "Ana"})
+    bruno = user_fixture(%{"nome" => "Bruno"})
+    grupo = ana |> group_fixture(%{"nome" => "Churrasco"}) |> join_fixture(bruno)
+    expense_fixture(grupo, ana, [ana, bruno], 10_000)
+    id = grupo.id
+
+    assert conn |> logar(bruno) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(403)
+
+    assert %{"error" => "Ainda há dívidas pendentes neste grupo"} =
+             build_conn() |> logar(ana) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(422)
+
+    assert build_conn()
+           |> logar(ana)
+           |> post(~p"/api/grupos/#{id}/pagamentos", %{
+             de_id: bruno.id,
+             para_id: ana.id,
+             valor_centavos: 5000
+           })
+           |> json_response(201)
+
+    assert %{"grupo" => %{"status" => "encerrado", "encerrado_em" => encerrado_em}} =
+             build_conn() |> logar(ana) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(200)
+
+    assert is_binary(encerrado_em)
+
+    assert build_conn() |> logar(ana) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(422)
+
+    assert build_conn()
+           |> logar(user_fixture())
+           |> post(~p"/api/grupos/#{id}/encerrar")
+           |> json_response(404)
+
+    # O extrato continua disponível depois do encerramento.
+    assert %{"despesas" => [_]} =
+             build_conn() |> logar(bruno) |> get(~p"/api/grupos/#{id}/despesas") |> json_response(200)
+
+    assert %{
+             "resumo" => %{
+               "grupos_participados" => 1,
+               "despesas_registradas" => 1,
+               "total_dividido_centavos" => 10_000
+             },
+             "encerrados" => [
+               %{"id" => ^id, "nome" => "Churrasco", "qtd_membros" => 2, "total_centavos" => 10_000}
+             ]
+           } = build_conn() |> logar(bruno) |> get(~p"/api/historico") |> json_response(200)
+  end
+
+  test "editar o próprio perfil", %{conn: conn} do
+    user = user_fixture()
+
+    assert %{"user" => %{"nome" => "Novo Nome", "chave_pix" => "nova-chave", "membro_desde" => _}} =
+             conn
+             |> logar(user)
+             |> put(~p"/api/me", %{
+               nome: "Novo Nome",
+               email: user.email,
+               telefone: "(31) 98888-7777",
+               chave_pix: "nova-chave",
+               password_hash: "tentativa"
+             })
+             |> json_response(200)
+
+    assert Backend.Accounts.get_user(user.id).password_hash == user.password_hash
+
+    assert %{"errors" => %{"nome" => _}} =
+             build_conn() |> logar(user) |> put(~p"/api/me", %{nome: ""}) |> json_response(422)
+  end
 end

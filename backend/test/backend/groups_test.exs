@@ -40,6 +40,71 @@ defmodule Backend.GroupsTest do
     assert {:error, :encerrado} = Groups.join_by_code(user, grupo.codigo_convite)
   end
 
+  describe "encerrar_grupo/2" do
+    setup do
+      ana = user_fixture(%{"nome" => "Ana"})
+      bruno = user_fixture(%{"nome" => "Bruno"})
+      grupo = ana |> group_fixture() |> join_fixture(bruno)
+
+      %{ana: ana, bruno: bruno, grupo: grupo}
+    end
+
+    test "só quem criou o grupo pode encerrar", %{bruno: bruno, grupo: grupo} do
+      assert {:error, :sem_permissao} = Groups.encerrar_grupo(grupo, bruno)
+      assert Repo.get!(Backend.Groups.Group, grupo.id).status == "ativo"
+    end
+
+    test "não encerra com dívidas pendentes", %{ana: ana, bruno: bruno, grupo: grupo} do
+      expense_fixture(grupo, ana, [ana, bruno], 10_000)
+      assert {:error, :pendencias} = Groups.encerrar_grupo(grupo, ana)
+
+      pagamento = %{"de_id" => bruno.id, "para_id" => ana.id, "valor_centavos" => 5000}
+      assert {:ok, _} = Backend.Payments.registrar_pagamento(grupo, ana, pagamento)
+
+      assert {:ok, encerrado} = Groups.encerrar_grupo(grupo, ana)
+      assert encerrado.status == "encerrado"
+      assert %DateTime{} = encerrado.encerrado_em
+    end
+
+    test "grupo encerrado bloqueia novos itens, novos membros e novo encerramento", ctx do
+      %{ana: ana, grupo: grupo} = ctx
+      despesa = expense_fixture(grupo, ana, [ana], 3000)
+
+      assert {:ok, encerrado} = Groups.encerrar_grupo(grupo, ana)
+      assert {:error, :encerrado} = Groups.encerrar_grupo(encerrado, ana)
+      assert {:error, :encerrado} = Groups.join_by_code(user_fixture(), grupo.codigo_convite)
+      assert {:error, :encerrado} = Backend.Expenses.create_expense(encerrado, %{})
+      assert {:error, :encerrado} = Backend.Expenses.delete_expense(encerrado, despesa.id)
+    end
+  end
+
+  test "historico/1 resume a participação e lista os grupos encerrados" do
+    ana = user_fixture(%{"nome" => "Ana"})
+    bruno = user_fixture(%{"nome" => "Bruno"})
+
+    ativo = group_fixture(ana, %{"nome" => "República"})
+    expense_fixture(ativo, ana, [ana], 2500)
+
+    churrasco = ana |> group_fixture(%{"nome" => "Churrasco"}) |> join_fixture(bruno)
+    expense_fixture(churrasco, ana, [ana], 4000)
+    expense_fixture(churrasco, bruno, [bruno], 6000)
+    {:ok, _} = Groups.encerrar_grupo(churrasco, ana)
+
+    historico = Groups.historico(ana)
+
+    assert historico.grupos_participados == 2
+    assert historico.despesas_registradas == 3
+    assert historico.total_dividido_centavos == 12_500
+
+    assert [%{grupo: grupo, qtd_despesas: 2, total_centavos: 10_000}] = historico.encerrados
+    assert grupo.id == churrasco.id
+    assert length(grupo.membros) == 2
+    assert %DateTime{} = grupo.encerrado_em
+
+    assert %{grupos_participados: 1, despesas_registradas: 2, encerrados: [_]} =
+             Groups.historico(bruno)
+  end
+
   test "get_user_group/2 e list_user_groups/1 só mostram grupos do membro" do
     dono = user_fixture()
     estranho = user_fixture()
