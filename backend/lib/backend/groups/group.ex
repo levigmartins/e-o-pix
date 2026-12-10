@@ -41,8 +41,6 @@ defmodule Backend.Groups.Group do
     |> put_encerrado_em()
   end
 
-  # Mesma ideia do put_pass_hash/1 visto em aula: só mexe no changeset
-  # quando ele é válido e a mudança de status é para "encerrado".
   defp put_encerrado_em(changeset) do
     case changeset do
       %Ecto.Changeset{valid?: true, changes: %{status: "encerrado"}} ->

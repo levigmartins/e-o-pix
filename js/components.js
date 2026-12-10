@@ -739,7 +739,6 @@ function renderViewNovaDespesa(grupoId) {
                             <input type="number" id="valor" name="valor" 
                                    step="0.01" min="0.01" 
                                    placeholder="90.00" 
-                                   value="90.00"
                                    oninput="atualizarDivisao('${grupoId}')" required>
                         </div>
                         <div class="form-group">
@@ -789,8 +788,8 @@ function renderViewNovaDespesa(grupoId) {
 
                     <!-- Resumo da divisão (atualizado em tempo real) -->
                     <div class="resumo-divisao" id="resumo-divisao">
-                        <span id="texto-divisao">R$ 90,00 dividido entre 1 pessoa</span>
-                        <strong id="valor-por-pessoa">R$ 90,00 cada</strong>
+                        <span id="texto-divisao">R$ 0,00 dividido entre 1 pessoa</span>
+                        <strong id="valor-por-pessoa">R$ 0,00 cada</strong>
                     </div>
 
                     <!-- Ações -->

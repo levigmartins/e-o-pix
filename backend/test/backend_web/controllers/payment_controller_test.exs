@@ -98,4 +98,38 @@ defmodule BackendWeb.PaymentControllerTest do
              })
              |> json_response(422)
   end
+
+  test "mensagens para pagamento recusado", %{conn: conn, ana: ana, bruno: bruno, grupo: grupo} do
+    estranho = user_fixture()
+    url = ~p"/api/grupos/#{grupo.id}/pagamentos"
+
+    assert %{"error" => "Pagador e recebedor devem ser diferentes"} =
+             conn
+             |> logar(ana)
+             |> post(url, %{de_id: ana.id, para_id: ana.id, valor_centavos: 100})
+             |> json_response(422)
+
+    assert %{"error" => "Pagador e recebedor precisam ser membros do grupo"} =
+             build_conn()
+             |> logar(ana)
+             |> post(url, %{de_id: estranho.id, para_id: ana.id, valor_centavos: 100})
+             |> json_response(422)
+
+    assert build_conn() |> logar(ana) |> delete("#{url}/abc") |> json_response(404)
+
+    grupo |> Backend.Groups.Group.status_changeset("encerrado") |> Backend.Repo.update!()
+
+    assert %{"error" => "Este grupo já foi encerrado"} =
+             build_conn()
+             |> logar(ana)
+             |> post(url, %{de_id: bruno.id, para_id: ana.id, valor_centavos: 100})
+             |> json_response(422)
+  end
+
+  test "PaymentJSON mostra nome vazio para quem não está mais no grupo" do
+    pagamento = %Backend.Groups.Payment{id: 1, de_id: 10, para_id: 20, valor_centavos: 100}
+
+    assert %{de_nome: nil, para_nome: nil} =
+             BackendWeb.PaymentJSON.pagamento(pagamento, %{membros: []})
+  end
 end

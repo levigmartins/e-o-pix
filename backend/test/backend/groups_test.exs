@@ -116,4 +116,54 @@ defmodule Backend.GroupsTest do
     assert id == grupo.id
     assert Groups.list_user_groups(estranho) == []
   end
+
+  test "join_by_code/2 recusa código ausente" do
+    assert {:error, :not_found} = Groups.join_by_code(user_fixture(), nil)
+  end
+
+  test "Group.status_changeset/2 só grava a data ao encerrar e valida o status" do
+    grupo = group_fixture(user_fixture())
+
+    ativo = Backend.Groups.Group.status_changeset(grupo, "ativo")
+    assert ativo.valid?
+    refute Ecto.Changeset.get_change(ativo, :encerrado_em)
+
+    encerrado = Backend.Groups.Group.status_changeset(grupo, "encerrado")
+    assert %DateTime{} = Ecto.Changeset.get_change(encerrado, :encerrado_em)
+
+    invalido = Backend.Groups.Group.status_changeset(grupo, "arquivado")
+    assert %{status: [_]} = errors_on(invalido)
+  end
+
+  test "create_group/2 valida o tamanho do nome e da descrição" do
+    assert {:error, cs} =
+             Groups.create_group(user_fixture(), %{
+               "nome" => String.duplicate("a", 81),
+               "descricao" => String.duplicate("b", 501)
+             })
+
+    assert %{nome: [_], descricao: [_]} = errors_on(cs)
+  end
+
+  test "Payment.changeset/2 respeita as regras do banco" do
+    alias Backend.Groups.Payment
+
+    ana = user_fixture()
+    grupo = group_fixture(ana)
+
+    assert %{group_id: [_], de_id: [_], para_id: [_], valor_centavos: [_]} =
+             errors_on(Payment.changeset(%Payment{}, %{}))
+
+    assert {:error, cs} =
+             %Payment{}
+             |> Payment.changeset(%{
+               group_id: grupo.id,
+               de_id: ana.id,
+               para_id: ana.id,
+               valor_centavos: 100
+             })
+             |> Repo.insert()
+
+    assert %{para_id: ["Pagador e recebedor devem ser diferentes"]} = errors_on(cs)
+  end
 end

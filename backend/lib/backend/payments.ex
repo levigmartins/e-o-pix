@@ -41,7 +41,7 @@ defmodule Backend.Payments do
           not Groups.member?(grupo.id, para_id) ->
             {:error, :nao_membro}
 
-          # Regra adotada (sugestão do PROXIMOS_PASSOS): só quem recebe confirma.
+          # Regra adotada: só quem recebe confirma.
           para_id != user.id ->
             {:error, :sem_permissao}
 

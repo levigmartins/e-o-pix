@@ -10,6 +10,22 @@ defmodule Backend.MixProject do
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
+      test_coverage: [
+        ignore_modules: [
+          Backend.Application,
+          Backend.Repo,
+          BackendWeb.CoreComponents,
+          BackendWeb.ErrorHTML,
+          BackendWeb.Gettext,
+          BackendWeb.Layouts,
+          BackendWeb.PageHTML,
+          BackendWeb.Telemetry,
+          Backend.DataCase,
+          Backend.Fixtures,
+          BackendWeb.ChannelCase,
+          BackendWeb.ConnCase
+        ]
+      ],
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
       listeners: [Phoenix.CodeReloader]
     ]
