@@ -40,6 +40,17 @@ defmodule Backend.AccountsTest do
       refute Ecto.Changeset.get_change(cs, :password_hash)
     end
 
+    test "guarda o e-mail em minúsculas e sem espaços" do
+      assert {:ok, user} = Accounts.register_user(%{@valido | "email" => "  Ana@Exemplo.COM "})
+      assert user.email == "ana@exemplo.com"
+    end
+
+    test "recusa e-mail repetido mesmo com maiúsculas diferentes" do
+      user_fixture(%{"email" => "repetido@exemplo.com"})
+      assert {:error, cs} = Accounts.register_user(%{@valido | "email" => "Repetido@Exemplo.com"})
+      assert %{email: ["Email já cadastrado"]} = errors_on(cs)
+    end
+
     test "recusa e-mail repetido" do
       user_fixture(%{"email" => "repetido@exemplo.com"})
       assert {:error, cs} = Accounts.register_user(%{@valido | "email" => "repetido@exemplo.com"})
@@ -62,6 +73,16 @@ defmodule Backend.AccountsTest do
       assert {:error, :unauthorized} = Accounts.authenticate_user("ninguem@exemplo.com", "x")
     end
 
+    test "aceita o e-mail com maiúsculas e espaços", %{user: user} do
+      assert {:ok, %User{id: id}} = Accounts.authenticate_user(" LOGIN@exemplo.com", "segredo123")
+      assert id == user.id
+    end
+
+    test "recusa parâmetros que não são texto" do
+      assert {:error, :unauthorized} = Accounts.authenticate_user(nil, "segredo123")
+      assert {:error, :unauthorized} = Accounts.authenticate_user(%{"x" => 1}, ["a"])
+    end
+
     test "recusa hash em formato inválido", %{user: user} do
       user |> Ecto.Changeset.change(password_hash: "invalido") |> Repo.update!()
 
@@ -79,6 +100,13 @@ defmodule Backend.AccountsTest do
 
       assert atualizado.nome == "Novo Nome"
       assert atualizado.password_hash == user.password_hash
+    end
+
+    test "normaliza o e-mail novo" do
+      assert {:ok, atualizado} =
+               Accounts.update_user(user_fixture(), %{"email" => " Novo@Email.com"})
+
+      assert atualizado.email == "novo@email.com"
     end
 
     test "valida os campos" do

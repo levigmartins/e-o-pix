@@ -24,6 +24,7 @@ defmodule Backend.Accounts.User do
   def registration_changeset(user, attrs) do
     user
     |> cast(attrs, [:nome, :email, :password, :telefone, :chave_pix])
+    |> update_change(:email, &normalizar_email/1)
     |> validate_required([:nome, :email, :password, :chave_pix])
     |> validate_format(:email, ~r/^[^\s]+@[^\s]+\.[^\s]+$/, message: "Email inválido")
     |> validate_length(:password, min: 6, message: "A senha deve ter pelo menos 6 caracteres")
@@ -37,12 +38,15 @@ defmodule Backend.Accounts.User do
   def perfil_changeset(user, attrs) do
     user
     |> cast(attrs, [:nome, :email, :telefone, :chave_pix])
+    |> update_change(:email, &normalizar_email/1)
     |> validate_required([:nome, :email, :chave_pix], message: "Campo obrigatório")
     |> validate_format(:email, ~r/^[^\s]+@[^\s]+\.[^\s]+$/, message: "Email inválido")
     |> validate_format(:telefone, ~r/^[\d\s\(\)\-\+]{10,20}$/, message: "telefone inválido")
     |> validate_length(:chave_pix, min: 5, max: 140, message: "chave Pix inválida")
     |> unique_constraint(:email, message: "Email já cadastrado")
   end
+
+  def normalizar_email(email), do: email |> String.trim() |> String.downcase()
 
   defp put_password_hash(
          %Ecto.Changeset{valid?: true, changes: %{password: password}} = changeset

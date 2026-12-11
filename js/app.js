@@ -1,3 +1,22 @@
+function grupoDoFechamento(params) {
+    const id = params?.id || appState.grupoAtivoId;
+    return appState.grupos.find(g => g.id === id);
+}
+
+const rotaFechamento = {
+    titulo: (params) => {
+        const grupo = grupoDoFechamento(params);
+        return grupo ? `Fechamento · ${grupo.nome}` : 'Fechamento de conta';
+    },
+    breadcrumb: (params) => {
+        const grupo = grupoDoFechamento(params);
+        return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${escaparHtml(grupo.nome)}</a> / ` : ''}Fechamento`;
+    },
+    renderView: (params) => renderViewFechamento(grupoDoFechamento(params)?.id),
+    renderRightSidebar: (params) => renderRightSidebarFechamento(grupoDoFechamento(params)?.id),
+    acoesHeader: () => ``
+};
+
 // Tabela de Rotas,mapeia o padrão do hash para as funções de renderização
 const rotas = {
     '#grupos': {
@@ -52,57 +71,9 @@ const rotas = {
         renderRightSidebar: (params) => renderRightSidebarNovaDespesa(params.id),
         acoesHeader: () => ``
     },
-    '#fechamento': {
-        titulo: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            const grupo = appState.grupos.find(g => g.id === id);
-            return grupo ? `Fechamento · ${grupo.nome}` : 'Fechamento de conta';
-        },
-        breadcrumb: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            const grupo = appState.grupos.find(g => g.id === id);
-            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${escaparHtml(grupo.nome)}</a> / ` : ''}Fechamento`;
-        },
-        renderView: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            return renderViewFechamento(id);
-        },
-        renderRightSidebar: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            return renderRightSidebarFechamento(id);
-        },
-        acoesHeader: () => ``
-    },
-    '#fechamento/:id': {
-        titulo: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            const grupo = appState.grupos.find(g => g.id === id);
-            return grupo ? `Fechamento · ${grupo.nome}` : 'Fechamento de conta';
-        },
-        breadcrumb: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            const grupo = appState.grupos.find(g => g.id === id);
-            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${escaparHtml(grupo.nome)}</a> / ` : ''}Fechamento`;
-        },
-        renderView: (params) => renderViewFechamento(params.id),
-        renderRightSidebar: (params) => renderRightSidebarFechamento(params.id),
-        acoesHeader: () => ``
-    },
-    '#grupo/:id/fechamento': {
-        titulo: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            const grupo = appState.grupos.find(g => g.id === id);
-            return grupo ? `Fechamento · ${grupo.nome}` : 'Fechamento de conta';
-        },
-        breadcrumb: (params) => {
-            const id = params?.id || appState.grupoAtivoId || (appState.grupos[0] && appState.grupos[0].id) || 'g1';
-            const grupo = appState.grupos.find(g => g.id === id);
-            return `<a href="#grupos">Meus grupos</a> / ${grupo ? `<a href="#grupo/${grupo.id}">${escaparHtml(grupo.nome)}</a> / ` : ''}Fechamento`;
-        },
-        renderView: (params) => renderViewFechamento(params.id),
-        renderRightSidebar: (params) => renderRightSidebarFechamento(params.id),
-        acoesHeader: () => ``
-    },
+    '#fechamento': rotaFechamento,
+    '#fechamento/:id': rotaFechamento,
+    '#grupo/:id/fechamento': rotaFechamento,
     '#perfil': {
         titulo: 'Perfil',
         breadcrumb: '<a href="#perfil">Perfil</a>',
@@ -163,7 +134,7 @@ function renderizarApp() {
         carregarHistorico()
             .catch(() => {})
             .then(() => {
-                if (window.location.hash === '#perfil') renderizarApp();
+                if (window.location.hash === '#perfil') renderizarPerfilMantendoEdicao();
                 appState.carregandoHistorico = false;
             });
     }
@@ -211,8 +182,7 @@ function renderizarApp() {
 
     const inputData = document.getElementById('data');
     if (inputData && !inputData.value) {
-        const hoje = new Date().toISOString().split('T')[0];
-        inputData.value = hoje;
+        inputData.value = formatarDataCompleta(new Date());
     }
 
     // atualiza a divisao inicial se estiver na tela de nova despesa
@@ -221,7 +191,21 @@ function renderizarApp() {
         setTimeout(() => atualizarDivisao(grupoId), 0);
     }
 
+    carregarQrCodesPix();
     elContent.scrollTop = 0;
+}
+
+function renderizarPerfilMantendoEdicao() {
+    const valores = Array.from(document.querySelectorAll('#form-perfil input')).map(input => [input.id, input.value]);
+    const focado = document.activeElement && document.activeElement.id;
+
+    renderizarApp();
+
+    valores.forEach(([id, valor]) => {
+        const input = document.getElementById(id);
+        if (input) input.value = valor;
+    });
+    if (focado && document.getElementById(focado)) document.getElementById(focado).focus();
 }
 
 // Event listeners
@@ -236,6 +220,13 @@ function obterConvitePendente() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    document.querySelector('.user-logout').addEventListener('click', async (event) => {
+        event.preventDefault();
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+        desconectarTempoReal();
+        window.location.href = 'login.html';
+    });
+
     const resp = await fetch('/api/me', { credentials: 'same-origin' });
     if (!resp.ok) {
         const codigo = obterConvitePendente();
@@ -248,6 +239,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     definirUsuarioLogado(user);
 
     await Promise.all([carregarGrupos(), conectarTempoReal()]);
+    appState.grupos
+        .filter(g => g.status !== 'encerrado')
+        .forEach(g => acompanharGrupo(g.id));
 
     const codigoPendente = obterConvitePendente();
     if (codigoPendente) {
@@ -266,19 +260,5 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.location.hash = '#grupos';
     } else {
         renderizarApp();
-    }
-
-    
-    const btnLogout = document.querySelector('.user-logout');
-    if (btnLogout) {
-        btnLogout.addEventListener('click', async (event) => {
-            event.preventDefault();
-            await fetch('/api/auth/logout', {
-                method: 'POST',
-                credentials: 'same-origin'
-            });
-            desconectarTempoReal();
-            window.location.href = 'login.html';
-        });
     }
 });

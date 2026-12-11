@@ -24,52 +24,64 @@ linkEntrar.addEventListener("click", function (event) {
     mostrarAba("entrar");
 });
 
+fetch("/api/me", { credentials: "same-origin" }).then(function (resp) {
+    if (resp.ok) window.location.href = "app.html";
+});
+
 formEntrar.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const email = document.querySelector("#entrar-email").value.trim();
-    const password = document.querySelector("#entrar-senha").value.trim();
+    const password = document.querySelector("#entrar-senha").value;
 
-    const resp = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        credentials: "same-origin",
-        body: JSON.stringify({email, password})
-    });
+    const { resp, data } = await enviar(formEntrar, "/api/auth/login", { email, password });
 
-    const data = await resp.json();
-    if (resp.ok) {
-        window.location.href = "app.html#grupos";
+    if (resp && resp.ok) {
+        window.location.href = "app.html";
     } else {
         alert(data.error || "Erro ao entrar. Tente novamente.");
     }
-    });
+});
 
 formCriar.addEventListener("submit", async function (event) {
     event.preventDefault();
     const nome = document.querySelector("#criar-nome").value.trim();
     const email = document.querySelector("#criar-email").value.trim();
-    const password = document.querySelector("#criar-senha").value.trim();
+    const password = document.querySelector("#criar-senha").value;
     const chave_pix = document.querySelector("#criar-pix").value.trim();
     const telefone = document.querySelector("#criar-telefone").value.trim();
 
-    const resp = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        credentials: "same-origin",
-        body: JSON.stringify({nome, email, password, chave_pix, telefone})
-    });
+    const { resp, data } = await enviar(formCriar, "/api/auth/register", { nome, email, password, chave_pix, telefone });
 
-    const data = await resp.json();
-    if (resp.ok) {
-        window.location.href = "app.html#grupos";
+    if (resp && resp.ok) {
+        window.location.href = "app.html";
     } else {
         const erros = data.errors ? Object.values(data.errors).flat().join(" ") : "";
         alert(data.error || erros || "Erro ao criar conta. Tente novamente.");
     }
 });
 
-/* ------- FUNLÇOES AUXILIARES ------- */
+/* ------- FUNÇÕES AUXILIARES ------- */
+
+async function enviar(form, url, corpo) {
+    const botao = form.querySelector('button[type="submit"]');
+    botao.disabled = true;
+
+    try {
+        const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(corpo)
+        });
+        const data = await resp.json().catch(() => ({}));
+        return { resp, data };
+    } catch (e) {
+        return { resp: null, data: { error: "Não foi possível conectar ao servidor." } };
+    } finally {
+        botao.disabled = false;
+    }
+}
 
 function mostrarAba(aba) {
     const entrarAtivo = aba === "entrar";
@@ -88,8 +100,4 @@ function mostrarAba(aba) {
         abaEntrar.classList.remove("ativa");
         abaEntrar.setAttribute("aria-selected", "false");
     }
-}
-
-function redirecionarPagina(event) {
-    window.location.href = event.target.action;
 }

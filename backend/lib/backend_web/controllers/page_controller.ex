@@ -2,6 +2,6 @@ defmodule BackendWeb.PageController do
   use BackendWeb, :controller
 
   def home(conn, _params) do
-    render(conn, :home)
+    redirect(conn, to: "/login.html")
   end
 end

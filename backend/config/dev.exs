@@ -5,7 +5,7 @@ config :backend, Backend.Repo,
   username: System.get_env("PGUSER", "postgres"),
   password: System.get_env("PGPASSWORD", "postgres"),
   hostname: System.get_env("PGHOST", "localhost"),
-  database: "backend_dev",
+  database: System.get_env("DB_NAME", "backend_dev"),
   pool_size: 5,
   stacktrace: true,
   show_sensitive_data_on_connection_error: true
