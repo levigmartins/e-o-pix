@@ -47,8 +47,20 @@ Abra **http://localhost:4000/login.html** (não abra o arquivo direto do disco: 
 Os seeds criam três contas de exemplo, todas com a senha `senha123`: `ana@exemplo.com`, `bruno@exemplo.com` e `carla@exemplo.com`. Para testar dois usuários ao mesmo tempo, use uma janela normal e uma anônima.
 
 ```bash
-mix test        # roda os testes
+mix test        # roda os testes unitários (ExUnit)
 mix ecto.reset  # apaga e recria o banco de desenvolvimento
+```
+
+### Testes end-to-end (Playwright)
+
+Ficam em `e2e/` e usam um banco separado (`backend_e2e`) e a porta 4100, então não mexem nos dados de desenvolvimento. O Playwright sobe o Phoenix sozinho.
+
+```bash
+cd e2e
+npm install
+npx playwright install chromium   # só na primeira vez
+npm test                          # roda os testes
+npm run report                    # abre o relatório HTML da última execução
 ```
 
 ### Regras do fechamento

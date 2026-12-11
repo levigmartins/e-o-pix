@@ -4,10 +4,14 @@ function renderViewGrupos() {
     const cardsHTML = grupos.length === 0
         ? '<p class="texto-suave">Você ainda não participa de nenhum grupo. Crie um novo ou entre com um código de convite.</p>'
         : grupos.map(g => {
-        const classeSaldo = g.saldoUsuario >= 0 ? 'positivo' : 'negativo';
-        const textoSaldo = g.saldoUsuario >= 0 
-            ? `Você recebe<br><strong class="${classeSaldo}">${formatarMoeda(g.saldoUsuario)}</strong>`
-            : `Você deve<br><strong class="${classeSaldo}">${formatarMoeda(Math.abs(g.saldoUsuario))}</strong>`;
+        let textoSaldo;
+        if (g.saldoUsuario > 0) {
+            textoSaldo = `Você recebe<br><strong class="positivo">${formatarMoeda(g.saldoUsuario)}</strong>`;
+        } else if (g.saldoUsuario < 0) {
+            textoSaldo = `Você deve<br><strong class="negativo">${formatarMoeda(Math.abs(g.saldoUsuario))}</strong>`;
+        } else {
+            textoSaldo = `Sem pendências<br><strong>${formatarMoeda(0)}</strong>`;
+        }
 
         return `
             <a href="#grupo/${g.id}" class="card-grupo" aria-label="Grupo ${escaparHtml(g.nome)}">
@@ -37,9 +41,9 @@ function renderViewGrupos() {
                 <form id="form-criar-grupo" class="card-form" onsubmit="criarGrupo(event)">
                     <h4>Criar um grupo</h4>
                     <label for="nome-novo-grupo">Nome do grupo</label>
-                    <input type="text" id="nome-novo-grupo" placeholder="Ex.: Viagem de fim de ano" required maxlength="50">
+                    <input type="text" id="nome-novo-grupo" placeholder="Ex.: Viagem de fim de ano" required maxlength="80">
                     <label for="descricao-novo-grupo">Descrição (opcional)</label>
-                    <textarea id="descricao-novo-grupo" placeholder="Para que é esse grupo?" maxlength="200"></textarea>
+                    <textarea id="descricao-novo-grupo" placeholder="Para que é esse grupo?" maxlength="500"></textarea>
                     <button type="submit" class="btn-primary" style="margin-top:16px; width: fit-content;">Criar grupo</button>
                 </form>
                 <form id="form-entrar-grupo" class="card-form" onsubmit="entrarComCodigo(event)">
@@ -119,8 +123,6 @@ function renderViewGrupoAtivo(grupoId) {
         </section>
     `;
 }
-// components.js — Substituir a função renderViewFechamento
-
 /**
  * Gera o HTML da visão "Fechamento" completa.
  * Inclui demonstrativo, tabela de saldos, transferências e módulo Pix.
@@ -360,7 +362,7 @@ function renderTransferencia(t, grupoId) {
         }
     } else if (isCredor) {
         acao = `<button class="btn-primary" style="width: fit-content; padding: 8px 16px; font-size: 0.85rem;" 
-                   onclick="marcarComoPago('${grupoId}', '${t.id}')">
+                   onclick="marcarComoPago('${grupoId}', '${t.id}', this)">
                Marcar como pago
            </button>`;
     } else {
@@ -713,7 +715,7 @@ function renderViewNovaDespesa(grupoId) {
     const opcoesPagador = grupo.membros.map(m => {
         const isVoce = m.id === usuarioLogado.id;
         const nomeExibicao = isVoce ? 'Você' : escaparHtml(m.nome);
-        return `<option value="${m.id}">${nomeExibicao}</option>`;
+        return `<option value="${m.id}" ${isVoce ? 'selected' : ''}>${nomeExibicao}</option>`;
     }).join('');
 
     return `
@@ -729,7 +731,7 @@ function renderViewNovaDespesa(grupoId) {
                     <div class="form-group">
                         <label for="descricao">Descrição</label>
                         <input type="text" id="descricao" name="descricao" 
-                               placeholder="Pizza de sábado" required>
+                               placeholder="Pizza de sábado" required maxlength="120">
                     </div>
 
                     <!-- Linha: Valor, Data, Categoria -->

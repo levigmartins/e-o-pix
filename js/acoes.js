@@ -108,7 +108,10 @@ function atualizarResumoDivisao() {
         valorPorPessoa.style.color = '#D32F2F';
     } else {
         textoDivisao.textContent = `${formatarMoeda(valor / 100)} dividido entre ${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}`;
-        valorPorPessoa.textContent = `${formatarMoeda(Math.floor(valor / qtd) / 100)} cada`;
+        const menor = Math.floor(valor / qtd);
+        valorPorPessoa.textContent = valor % qtd === 0
+            ? `${formatarMoeda(menor / 100)} cada`
+            : `${formatarMoeda(menor / 100)} a ${formatarMoeda((menor + 1) / 100)} cada`;
         valorPorPessoa.style.color = 'var(--cor-primaria)';
     }
 }
@@ -151,9 +154,7 @@ async function salvarDespesa(event, grupoId) {
     }
 
     const botao = event.target.querySelector('button[type="submit"]');
-    if (botao) botao.disabled = true;
-
-    const { ok, dados } = await api(`/grupos/${grupoId}/despesas`, {
+    const { ok, dados } = await comBotaoDesabilitado(botao, () => api(`/grupos/${grupoId}/despesas`, {
         method: 'POST',
         body: {
             descricao,
@@ -164,9 +165,7 @@ async function salvarDespesa(event, grupoId) {
             tipo_divisao: personalizada ? 'personalizada' : 'igual',
             participantes
         }
-    });
-
-    if (botao) botao.disabled = false;
+    }));
 
     if (!ok) {
         alert(mensagemDeErro(dados, 'Não foi possível salvar a despesa.'));
@@ -204,21 +203,21 @@ function formatarData(dataISO) {
 
 // Registra no backend que a transferência sugerida foi paga.
 // O id da transferência pendente é "de-para"; os valores vêm do fechamento montado.
-async function marcarComoPago(grupoId, transferenciaId) {
+async function marcarComoPago(grupoId, transferenciaId, botao) {
     const fechamento = appState.fechamentos[grupoId];
     if (!fechamento) return;
 
     const transferencia = fechamento.transferencias.find(t => t.id === transferenciaId && t.status === 'pendente');
     if (!transferencia) return;
 
-    const { ok, dados } = await api(`/grupos/${grupoId}/pagamentos`, {
+    const { ok, dados } = await comBotaoDesabilitado(botao, () => api(`/grupos/${grupoId}/pagamentos`, {
         method: 'POST',
         body: {
             de_id: transferencia.devedorId,
             para_id: transferencia.credorId,
             valor_centavos: transferencia.valorCentavos
         }
-    });
+    }));
 
     if (!ok) {
         alert(mensagemDeErro(dados, 'Não foi possível registrar o pagamento.'));
@@ -321,11 +320,8 @@ async function criarGrupo(event) {
     }
 
     const botao = event.target.querySelector('button[type="submit"]');
-    if (botao) botao.disabled = true;
-
-    const { ok, dados } = await api('/grupos', { method: 'POST', body: { nome, descricao } });
-
-    if (botao) botao.disabled = false;
+    const { ok, dados } = await comBotaoDesabilitado(botao, () =>
+        api('/grupos', { method: 'POST', body: { nome, descricao } }));
 
     if (!ok) {
         alert(mensagemDeErro(dados, 'Não foi possível criar o grupo.'));
@@ -420,5 +416,16 @@ async function salvarPerfil(event) {
         setTimeout(() => {
             feedback.style.display = 'none';
         }, 2000);
+    }
+}
+
+async function comBotaoDesabilitado(botao, requisicao) {
+    if (botao) botao.disabled = true;
+    try {
+        return await requisicao();
+    } catch (e) {
+        return { ok: false, dados: { error: 'Não foi possível conectar ao servidor.' } };
+    } finally {
+        if (botao) botao.disabled = false;
     }
 }

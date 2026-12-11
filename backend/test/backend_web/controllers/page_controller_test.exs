@@ -1,8 +1,7 @@
 defmodule BackendWeb.PageControllerTest do
-  use BackendWeb.ConnCase
+  use BackendWeb.ConnCase, async: true
 
-  test "GET /", %{conn: conn} do
-    conn = get(conn, ~p"/")
-    assert html_response(conn, 200) =~ "Peace of mind from prototype to production"
+  test "GET / redireciona para o login", %{conn: conn} do
+    assert conn |> get(~p"/") |> redirected_to() == "/login.html"
   end
 end

@@ -8,7 +8,7 @@ async function api(caminho, opcoes = {}) {
 
     if (resp.status === 401) {
         window.location.href = 'login.html';
-        throw new Error('Sessão expirada');
+        return new Promise(() => {});
     }
 
     const dados = await resp.json().catch(() => ({}));

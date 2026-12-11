@@ -18,7 +18,6 @@ defmodule Backend.MixProject do
           BackendWeb.ErrorHTML,
           BackendWeb.Gettext,
           BackendWeb.Layouts,
-          BackendWeb.PageHTML,
           BackendWeb.Telemetry,
           Backend.DataCase,
           Backend.Fixtures,
