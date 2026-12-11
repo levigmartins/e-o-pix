@@ -61,7 +61,10 @@ defmodule BackendWeb.GroupControllerTest do
     assert conn |> logar(bruno) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(403)
 
     assert %{"error" => "Ainda há dívidas pendentes neste grupo"} =
-             build_conn() |> logar(ana) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(422)
+             build_conn()
+             |> logar(ana)
+             |> post(~p"/api/grupos/#{id}/encerrar")
+             |> json_response(422)
 
     assert build_conn()
            |> logar(ana)
@@ -73,11 +76,17 @@ defmodule BackendWeb.GroupControllerTest do
            |> json_response(201)
 
     assert %{"grupo" => %{"status" => "encerrado", "encerrado_em" => encerrado_em}} =
-             build_conn() |> logar(ana) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(200)
+             build_conn()
+             |> logar(ana)
+             |> post(~p"/api/grupos/#{id}/encerrar")
+             |> json_response(200)
 
     assert is_binary(encerrado_em)
 
-    assert build_conn() |> logar(ana) |> post(~p"/api/grupos/#{id}/encerrar") |> json_response(422)
+    assert build_conn()
+           |> logar(ana)
+           |> post(~p"/api/grupos/#{id}/encerrar")
+           |> json_response(422)
 
     assert build_conn()
            |> logar(user_fixture())
@@ -86,7 +95,10 @@ defmodule BackendWeb.GroupControllerTest do
 
     # O extrato continua disponível depois do encerramento.
     assert %{"despesas" => [_]} =
-             build_conn() |> logar(bruno) |> get(~p"/api/grupos/#{id}/despesas") |> json_response(200)
+             build_conn()
+             |> logar(bruno)
+             |> get(~p"/api/grupos/#{id}/despesas")
+             |> json_response(200)
 
     assert %{
              "resumo" => %{
@@ -95,7 +107,12 @@ defmodule BackendWeb.GroupControllerTest do
                "total_dividido_centavos" => 10_000
              },
              "encerrados" => [
-               %{"id" => ^id, "nome" => "Churrasco", "qtd_membros" => 2, "total_centavos" => 10_000}
+               %{
+                 "id" => ^id,
+                 "nome" => "Churrasco",
+                 "qtd_membros" => 2,
+                 "total_centavos" => 10_000
+               }
              ]
            } = build_conn() |> logar(bruno) |> get(~p"/api/historico") |> json_response(200)
   end
@@ -119,5 +136,33 @@ defmodule BackendWeb.GroupControllerTest do
 
     assert %{"errors" => %{"nome" => _}} =
              build_conn() |> logar(user) |> put(~p"/api/me", %{nome: ""}) |> json_response(422)
+  end
+
+  test "não entra por código em grupo encerrado", %{conn: conn} do
+    grupo = group_fixture(user_fixture())
+    grupo |> Backend.Groups.Group.status_changeset("encerrado") |> Backend.Repo.update!()
+
+    assert %{"error" => "Este grupo já foi encerrado"} =
+             conn
+             |> logar(user_fixture())
+             |> post(~p"/api/grupos/entrar", %{codigo: grupo.codigo_convite})
+             |> json_response(422)
+  end
+
+  test "encerrar grupo já encerrado ou de quem não é membro", %{conn: conn} do
+    ana = user_fixture()
+    grupo = group_fixture(ana)
+    grupo |> Backend.Groups.Group.status_changeset("encerrado") |> Backend.Repo.update!()
+
+    assert %{"error" => "Este grupo já foi encerrado"} =
+             conn
+             |> logar(ana)
+             |> post(~p"/api/grupos/#{grupo.id}/encerrar")
+             |> json_response(422)
+
+    assert build_conn()
+           |> logar(user_fixture())
+           |> post(~p"/api/grupos/#{grupo.id}/encerrar")
+           |> json_response(404)
   end
 end
