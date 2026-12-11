@@ -8,6 +8,7 @@ const appState = {
     despesas: {},
     saldos: {},
     pagamentos: {},
+    pix: {},
     despesasCarregadas: {},
     historico: null,
     carregandoHistorico: false

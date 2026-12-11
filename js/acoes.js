@@ -61,13 +61,15 @@ function sincronizarCotas(grupoId) {
         label.textContent = membro && membro.id === appState.usuarioLogado.id ? 'Você' : (membro ? membro.nome : '');
 
         const input = document.createElement('input');
-        input.type = 'number';
+        input.type = 'text';
+        input.inputMode = 'numeric';
         input.id = `cota-${id}`;
         input.className = 'input-cota';
-        input.step = '0.01';
-        input.min = '0';
-        input.placeholder = '0.00';
-        input.addEventListener('input', atualizarResumoDivisao);
+        input.placeholder = '0,00';
+        input.addEventListener('input', () => {
+            aplicarMascaraDinheiro(input);
+            atualizarResumoDivisao();
+        });
 
         linha.append(label, input);
         container.appendChild(linha);
@@ -121,7 +123,7 @@ async function salvarDespesa(event, grupoId) {
 
     const descricao = document.getElementById('descricao').value.trim();
     const valorCentavos = reaisParaCentavos(document.getElementById('valor').value);
-    const data = document.getElementById('data').value;
+    const data = dataParaIso(document.getElementById('data').value);
     const categoria = document.getElementById('categoria').value;
     const pagadorId = Number(document.getElementById('pagador').value);
     const personalizada = document.getElementById('divisao-personalizada')?.checked;
@@ -136,6 +138,11 @@ async function salvarDespesa(event, grupoId) {
 
     if (!valorCentavos || valorCentavos <= 0) {
         alert('Informe um valor válido.');
+        return;
+    }
+
+    if (!data) {
+        alert('Informe uma data válida no formato DD/MM/AAAA.');
         return;
     }
 
@@ -190,15 +197,42 @@ async function excluirDespesa(grupoId, despesaId) {
     atualizarTelaDoGrupo(grupoId);
 }
 
-/**
- * Formata data de YYYY-MM-DD para DD MM
- */
+function aplicarMascaraData(input) {
+    const digitos = input.value.replace(/\D/g, '').slice(0, 8);
+    const partes = [digitos.slice(0, 2), digitos.slice(2, 4), digitos.slice(4, 8)];
+    input.value = partes.filter(p => p !== '').join('/');
+}
+
+function dataParaIso(texto) {
+    const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto.trim());
+    if (!partes) return null;
+
+    const [, dia, mes, ano] = partes;
+    const data = new Date(Number(ano), Number(mes) - 1, Number(dia));
+    const valida = data.getFullYear() === Number(ano)
+        && data.getMonth() === Number(mes) - 1
+        && data.getDate() === Number(dia);
+
+    return valida ? `${ano}-${mes}-${dia}` : null;
+}
+
+function abrirCalendario() {
+    const calendario = document.getElementById('data-calendario');
+    const iso = dataParaIso(document.getElementById('data').value);
+    if (iso) calendario.value = iso;
+
+    if (calendario.showPicker) {
+        calendario.showPicker();
+    } else {
+        calendario.focus();
+        calendario.click();
+    }
+}
+
 function formatarData(dataISO) {
     if (!dataISO) return '';
-    const meses = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 
-                   'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     const [ano, mes, dia] = dataISO.split('-');
-    return `${dia} ${meses[parseInt(mes) - 1]}`;
+    return `${dia}/${mes}/${ano}`;
 }
 
 // Registra no backend que a transferência sugerida foi paga.
@@ -257,6 +291,42 @@ async function encerrarGrupo(grupoId) {
     salvarGrupoNoEstado(normalizarGrupo(dados.grupo));
     appState.historico = null;
     atualizarTelaDoGrupo(grupoId);
+}
+
+function copiarChaveDoCredor(grupoId, transferenciaId, botao) {
+    const fechamento = appState.fechamentos[grupoId];
+    const transferencia = fechamento && fechamento.transferencias.find(t => t.id === transferenciaId);
+    if (transferencia) copiarChavePix(transferencia.chavePixCredor, botao);
+}
+
+async function obterPix(grupoId, transferenciaId) {
+    const fechamento = appState.fechamentos[grupoId];
+    const t = fechamento && fechamento.transferencias.find(x => x.id === transferenciaId && x.status === 'pendente');
+    if (!t) return null;
+
+    const chave = `${grupoId}:${t.credorId}:${t.valorCentavos}`;
+    if (!appState.pix[chave]) {
+        appState.pix[chave] = api(`/grupos/${grupoId}/pix?para_id=${t.credorId}&valor_centavos=${t.valorCentavos}`)
+            .then(({ ok, dados }) => {
+                if (!ok) delete appState.pix[chave];
+                return ok ? dados : null;
+            });
+    }
+    return appState.pix[chave];
+}
+
+function carregarQrCodesPix() {
+    const grupoId = appState.grupoAtivoId;
+    document.querySelectorAll('[data-qr-pix]').forEach(async elemento => {
+        const pix = await obterPix(grupoId, elemento.dataset.qrPix);
+        if (!elemento.isConnected) return;
+        elemento.innerHTML = pix ? pix.svg : '<span class="qr-legenda">Não foi possível gerar o QR Code</span>';
+    });
+}
+
+async function copiarPixCopiaECola(grupoId, transferenciaId, botao) {
+    const pix = await obterPix(grupoId, transferenciaId);
+    if (pix) copiarChavePix(pix.copia_e_cola, botao);
 }
 
 function copiarChavePix(chave, botao) {

@@ -182,9 +182,7 @@ function renderizarApp() {
 
     const inputData = document.getElementById('data');
     if (inputData && !inputData.value) {
-        const agora = new Date();
-        agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
-        inputData.value = agora.toISOString().split('T')[0];
+        inputData.value = formatarDataCompleta(new Date());
     }
 
     // atualiza a divisao inicial se estiver na tela de nova despesa
@@ -193,6 +191,7 @@ function renderizarApp() {
         setTimeout(() => atualizarDivisao(grupoId), 0);
     }
 
+    carregarQrCodesPix();
     elContent.scrollTop = 0;
 }
 

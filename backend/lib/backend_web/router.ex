@@ -52,6 +52,7 @@ defmodule BackendWeb.Router do
     get "/grupos/:grupo_id/pagamentos", PaymentController, :index
     post "/grupos/:grupo_id/pagamentos", PaymentController, :create
     delete "/grupos/:grupo_id/pagamentos/:id", PaymentController, :delete
+    get "/grupos/:grupo_id/pix", PixController, :show
 
     get "/socket-token", SocketTokenController, :show
   end

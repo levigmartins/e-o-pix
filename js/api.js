@@ -84,8 +84,15 @@ async function carregarGrupos() {
 }
 
 function reaisParaCentavos(texto) {
-    const valor = Number(String(texto).replace(',', '.'));
-    return Number.isFinite(valor) ? Math.round(valor * 100) : NaN;
+    const digitos = String(texto ?? '').replace(/\D/g, '');
+    return digitos ? Number(digitos) : NaN;
+}
+
+function aplicarMascaraDinheiro(input) {
+    const digitos = input.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+    input.value = digitos
+        ? (Number(digitos) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : '';
 }
 
 function normalizarDespesa(d) {
@@ -140,13 +147,13 @@ function definirUsuarioLogado(user) {
     if (elAvatar) elAvatar.textContent = appState.usuarioLogado.iniciais;
 }
 
-// "2026-12-06T20:15:00Z" -> "06/12/2026" (ou "06/12" sem o ano)
-function formatarDataCompleta(dataISO, comAno = true) {
+// "2026-12-06T20:15:00Z" -> "06/12/2026"
+function formatarDataCompleta(dataISO) {
     if (!dataISO) return '';
     const data = new Date(dataISO);
     const dia = String(data.getDate()).padStart(2, '0');
     const mes = String(data.getMonth() + 1).padStart(2, '0');
-    return comAno ? `${dia}/${mes}/${data.getFullYear()}` : `${dia}/${mes}`;
+    return `${dia}/${mes}/${data.getFullYear()}`;
 }
 
 function tipoDaChavePix(chave) {
@@ -219,7 +226,7 @@ function montarFechamento(grupoId) {
         valor: p.valor_centavos / 100,
         valorCentavos: p.valor_centavos,
         status: 'pago',
-        dataPagamento: formatarDataCompleta(p.pago_em, false)
+        dataPagamento: formatarDataCompleta(p.pago_em)
     }));
 
     const totalGasto = saldos.total_centavos / 100;

@@ -84,10 +84,7 @@ function renderViewGrupoAtivo(grupoId) {
 
         return `
             <div class="card-despesa ${d.naoEnvolvido ? 'despesa-nao-envolvido' : ''}">
-                <div class="despesa-data">
-                    <strong>${d.data.split(' ')[0]}</strong>
-                    <span>${d.data.split(' ')[1]}</span>
-                </div>
+                <div class="despesa-data">${d.data}</div>
                 <div class="despesa-info">
                     <h4>${escaparHtml(d.descricao)}</h4>
                     <span class="despesa-meta">${escaparHtml(d.categoria)} · pago por <strong>${escaparHtml(d.pagoPor)}</strong>${d.tipoDivisao === 'personalizada' ? ' · valores por pessoa' : ''}</span>
@@ -373,59 +370,25 @@ function renderTransferencia(t, grupoId) {
     const moduloPix = (!isPago && isDevedor) ? `
         <div class="pix-box">
             <div class="qr-code-container">
-                <div class="qr-code-placeholder">
-                    <!-- QR Code simulado via SVG -->
-                    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="100" height="100" fill="white"/>
-                        <!-- Padrões de posição (cantos) -->
-                        <rect x="5" y="5" width="20" height="20" fill="black"/>
-                        <rect x="8" y="8" width="14" height="14" fill="white"/>
-                        <rect x="11" y="11" width="8" height="8" fill="black"/>
-                        
-                        <rect x="75" y="5" width="20" height="20" fill="black"/>
-                        <rect x="78" y="8" width="14" height="14" fill="white"/>
-                        <rect x="81" y="11" width="8" height="8" fill="black"/>
-                        
-                        <rect x="5" y="75" width="20" height="20" fill="black"/>
-                        <rect x="8" y="78" width="14" height="14" fill="white"/>
-                        <rect x="11" y="81" width="8" height="8" fill="black"/>
-                        
-                        <!-- Dados simulados -->
-                        <rect x="30" y="10" width="5" height="5" fill="black"/>
-                        <rect x="40" y="15" width="5" height="5" fill="black"/>
-                        <rect x="50" y="10" width="5" height="5" fill="black"/>
-                        <rect x="30" y="25" width="5" height="5" fill="black"/>
-                        <rect x="45" y="30" width="5" height="5" fill="black"/>
-                        <rect x="60" y="20" width="5" height="5" fill="black"/>
-                        <rect x="10" y="40" width="5" height="5" fill="black"/>
-                        <rect x="20" y="50" width="5" height="5" fill="black"/>
-                        <rect x="30" y="45" width="5" height="5" fill="black"/>
-                        <rect x="40" y="55" width="5" height="5" fill="black"/>
-                        <rect x="55" y="40" width="5" height="5" fill="black"/>
-                        <rect x="65" y="50" width="5" height="5" fill="black"/>
-                        <rect x="75" y="45" width="5" height="5" fill="black"/>
-                        <rect x="85" y="55" width="5" height="5" fill="black"/>
-                        <rect x="35" y="70" width="5" height="5" fill="black"/>
-                        <rect x="45" y="80" width="5" height="5" fill="black"/>
-                        <rect x="55" y="75" width="5" height="5" fill="black"/>
-                        <rect x="65" y="85" width="5" height="5" fill="black"/>
-                        <rect x="80" y="70" width="5" height="5" fill="black"/>
-                        <rect x="85" y="85" width="5" height="5" fill="black"/>
-                    </svg>
+                <div class="qr-code-placeholder" data-qr-pix="${t.id}">
+                    <span class="qr-legenda">Gerando QR Code...</span>
                 </div>
-                <span class="qr-legenda">QR Code estático</span>
+                <span class="qr-legenda">Escaneie no app do banco</span>
             </div>
             
             <div class="pix-info">
                 <span class="pix-info-label">Chave Pix de ${nomeCredor} (${t.tipoChavePix})</span>
                 <div class="pix-chave">
-                    <input type="text" value="${escaparHtml(t.chavePixCredor)}" readonly id="pix-chave-${t.id}">
-                    <button class="btn-outline-sm" onclick="copiarChavePix(document.getElementById('pix-chave-${t.id}').value, this)">
+                    <span class="pix-chave-valor">${escaparHtml(t.chavePixCredor)}</span>
+                    <button class="btn-outline-sm" onclick="copiarChaveDoCredor('${grupoId}', '${t.id}', this)">
                         Copiar chave
                     </button>
                 </div>
+                <button class="btn-outline-sm" style="width: fit-content;" onclick="copiarPixCopiaECola('${grupoId}', '${t.id}', this)">
+                    Copiar Pix copia e cola
+                </button>
                 <p class="texto-suave" style="margin-top: 8px; font-size: 0.85rem;">
-                    Depois de fazer o Pix, peça para ${nomeCredor} marcar como pago.
+                    O código já vai com o valor de ${formatarMoeda(t.valor)}. Depois de fazer o Pix, peça para ${nomeCredor} marcar como pago.
                 </p>
             </div>
         </div>
@@ -455,7 +418,7 @@ function renderViewPerfil() {
     const historico = appState.historico;
 
     const membroDesde = usuario.membroDesde
-        ? `Membro desde ${new Date(usuario.membroDesde).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`
+        ? `Membro desde ${formatarDataCompleta(usuario.membroDesde)}`
         : '';
 
     let linhasEncerrados;
@@ -738,14 +701,23 @@ function renderViewNovaDespesa(grupoId) {
                     <div class="form-row-3">
                         <div class="form-group">
                             <label for="valor">Valor (R$)</label>
-                            <input type="number" id="valor" name="valor" 
-                                   step="0.01" min="0.01" 
-                                   placeholder="90.00" 
-                                   oninput="atualizarDivisao('${grupoId}')" required>
+                            <input type="text" id="valor" name="valor" inputmode="numeric"
+                                   placeholder="0,00" autocomplete="off"
+                                   oninput="aplicarMascaraDinheiro(this); atualizarDivisao('${grupoId}')" required>
                         </div>
                         <div class="form-group">
                             <label for="data">Data</label>
-                            <input type="date" id="data" name="data" required>
+                            <div class="campo-data">
+                                <input type="text" id="data" name="data" inputmode="numeric"
+                                       placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"
+                                       pattern="\\d{2}/\\d{2}/\\d{4}" title="Use o formato DD/MM/AAAA"
+                                       oninput="aplicarMascaraData(this)" required>
+                                <button type="button" class="btn-calendario" onclick="abrirCalendario()" aria-label="Escolher no calendário">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                </button>
+                                <input type="date" id="data-calendario" class="calendario-oculto" tabindex="-1" aria-hidden="true"
+                                       onchange="document.getElementById('data').value = formatarData(this.value)">
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="categoria">Categoria</label>
