@@ -33,6 +33,12 @@ defmodule BackendWeb.AuthController do
     end
   end
 
+  def login(conn, _params) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{error: "Informe e-mail e senha"})
+  end
+
   def logout(conn, _params) do
     conn
     |> configure_session(drop: true)

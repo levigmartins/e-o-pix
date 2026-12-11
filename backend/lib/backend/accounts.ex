@@ -17,19 +17,16 @@ defmodule Backend.Accounts do
   end
 
   def authenticate_user(email, password) when is_binary(email) and is_binary(password) do
-    user = Repo.get_by(User, email: email)
+    user = Repo.get_by(User, email: User.normalizar_email(email))
 
-    cond do
-      user && verify_password(password, user.password_hash) ->
-        {:ok, user}
-
-      user ->
-        {:error, :unauthorized}
-
-      true ->
-        {:error, :unauthorized}
+    if user && verify_password(password, user.password_hash) do
+      {:ok, user}
+    else
+      {:error, :unauthorized}
     end
   end
+
+  def authenticate_user(_email, _password), do: {:error, :unauthorized}
 
   defp verify_password(password, stored_hash) do
     case String.split(stored_hash, "$:") do

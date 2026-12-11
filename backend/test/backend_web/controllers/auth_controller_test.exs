@@ -50,7 +50,22 @@ defmodule BackendWeb.AuthControllerTest do
   end
 
   test "login sem os campos obrigatórios", %{conn: conn} do
-    assert_error_sent 400, fn -> post(conn, ~p"/api/auth/login", %{}) end
+    assert %{"error" => "Informe e-mail e senha"} =
+             conn |> post(~p"/api/auth/login", %{}) |> json_response(400)
+  end
+
+  test "login não diferencia maiúsculas no e-mail", %{conn: conn} do
+    user = user_fixture(%{"email" => "Caixa.Alta@Exemplo.com"})
+
+    assert %{"user" => %{"id" => id, "email" => "caixa.alta@exemplo.com"}} =
+             conn
+             |> post(~p"/api/auth/login", %{
+               email: " CAIXA.alta@exemplo.COM ",
+               password: "segredo123"
+             })
+             |> json_response(200)
+
+    assert id == user.id
   end
 
   test "editar perfil com dados inválidos", %{conn: conn} do
